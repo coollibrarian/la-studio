@@ -1,0 +1,233 @@
+import { create } from 'zustand'
+import {
+  DEFAULT_APP_SETTINGS,
+  type AppLanguage,
+  type AppSettings,
+  type DatabaseInfo,
+  type ModuleId,
+  type RouteId,
+  type ThemeMode,
+  type UserProfile
+} from '../../../shared/types'
+
+interface AppState {
+  initialized: boolean
+  loading: boolean
+  syncing: boolean
+  syncMode: 'boot' | 'resume'
+  syncStepText: string
+  settings: AppSettings
+  dbInfo: DatabaseInfo | null
+  activeRoute: RouteId
+  hydrate: () => Promise<void>
+  syncWorkspace: (mode?: 'boot' | 'resume') => Promise<void>
+  refreshDbInfo: () => Promise<void>
+  setRoute: (route: RouteId) => void
+  completeOnboarding: (modules: ModuleId[], profile: UserProfile) => Promise<void>
+  updateProfile: (profile: UserProfile) => Promise<void>
+  toggleModule: (moduleId: ModuleId) => Promise<void>
+  setTheme: (theme: ThemeMode) => Promise<void>
+  setLanguage: (language: AppLanguage) => Promise<void>
+  toggleSidebar: () => Promise<void>
+  setInstitutionName: (name: string) => Promise<void>
+  resetOnboarding: () => Promise<void>
+}
+
+function applyThemeToDocument(theme: ThemeMode): void {
+  const root = document.documentElement
+  const prefersDark =
+    theme === 'system'
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : theme === 'dark'
+
+  if (prefersDark) {
+    root.classList.add('dark')
+  } else {
+    root.classList.remove('dark')
+  }
+}
+
+export const useAppStore = create<AppState>((set, get) => ({
+  initialized: false,
+  loading: true,
+  syncing: true,
+  syncMode: 'boot',
+  syncStepText: 'Menghubungkan database SQLite lokal...',
+  settings: DEFAULT_APP_SETTINGS,
+  dbInfo: null,
+  activeRoute: 'hub',
+
+  hydrate: async () => {
+    await get().syncWorkspace('boot')
+  },
+
+  syncWorkspace: async (mode = 'resume') => {
+    const isEn = get().settings.language === 'en'
+    const startTime = Date.now()
+    set({
+      loading: mode === 'boot',
+      syncing: true,
+      syncMode: mode,
+      syncStepText:
+        mode === 'boot'
+          ? isEn
+            ? 'Connecting to local SQLite...'
+            : 'Menghubungkan database SQLite lokal...'
+          : isEn
+            ? 'Syncing local catalog & archives...'
+            : 'Menyinkronkan katalog & arsip lokal...'
+    })
+
+    try {
+      const [settingsRes, dbInfoRes] = await Promise.all([
+        window.laStudio.settings.get(),
+        window.laStudio.system.getDbInfo()
+      ])
+
+      const settings =
+        settingsRes.success && settingsRes.data ? settingsRes.data : DEFAULT_APP_SETTINGS
+      const dbInfo = dbInfoRes.success && dbInfoRes.data ? dbInfoRes.data : null
+
+      applyThemeToDocument(settings.theme)
+      document.documentElement.lang = settings.language
+
+      const nextIsEn = settings.language === 'en'
+      set({
+        settings,
+        dbInfo,
+        initialized: true,
+        syncStepText: nextIsEn ? 'Local data synchronized' : 'Data lokal tersinkronisasi'
+      })
+    } catch {
+      applyThemeToDocument(DEFAULT_APP_SETTINGS.theme)
+      set({ initialized: true })
+    }
+
+    const minDuration = mode === 'boot' ? 750 : 520
+    const elapsed = Date.now() - startTime
+    if (elapsed < minDuration) {
+      await new Promise((resolve) => window.setTimeout(resolve, minDuration - elapsed))
+    }
+
+    set({ loading: false, syncing: false })
+  },
+
+  setRoute: (route) => set({ activeRoute: route }),
+
+  refreshDbInfo: async () => {
+    const dbInfoRes = await window.laStudio.system.getDbInfo()
+    if (dbInfoRes.success && dbInfoRes.data) {
+      set({ dbInfo: dbInfoRes.data })
+    }
+  },
+
+  completeOnboarding: async (modules, profile) => {
+    const safeModules: ModuleId[] = modules.length > 0 ? modules : ['library', 'archives']
+    const cleanProfile: UserProfile = {
+      fullName: profile.fullName.trim(),
+      roleTitle: profile.roleTitle.trim(),
+      employeeId: profile.employeeId.trim(),
+      email: profile.email.trim(),
+      institutionName: profile.institutionName.trim(),
+      institutionType: profile.institutionType,
+      unitName: profile.unitName.trim(),
+      city: profile.city.trim(),
+      avatarDataUrl: profile.avatarDataUrl ?? '',
+      institutionLogoDataUrl: profile.institutionLogoDataUrl ?? ''
+    }
+    const res = await window.laStudio.settings.update({
+      onboardingCompleted: true,
+      enabledModules: safeModules,
+      institutionName: cleanProfile.institutionName,
+      profile: cleanProfile
+    })
+    if (res.success && res.data) {
+      set({ settings: res.data, activeRoute: 'hub' })
+    }
+  },
+
+  updateProfile: async (profile) => {
+    const cleanProfile: UserProfile = {
+      fullName: profile.fullName.trim(),
+      roleTitle: profile.roleTitle.trim(),
+      employeeId: profile.employeeId.trim(),
+      email: profile.email.trim(),
+      institutionName: profile.institutionName.trim(),
+      institutionType: profile.institutionType,
+      unitName: profile.unitName.trim(),
+      city: profile.city.trim(),
+      avatarDataUrl: profile.avatarDataUrl ?? '',
+      institutionLogoDataUrl: profile.institutionLogoDataUrl ?? ''
+    }
+    const res = await window.laStudio.settings.update({
+      institutionName: cleanProfile.institutionName,
+      profile: cleanProfile
+    })
+    if (res.success && res.data) {
+      set({ settings: res.data })
+    }
+  },
+
+  toggleModule: async (moduleId) => {
+    const current = get().settings.enabledModules
+    const exists = current.includes(moduleId)
+    const nextModules = exists
+      ? current.filter((m) => m !== moduleId)
+      : [...current, moduleId]
+
+    const res = await window.laStudio.settings.update({ enabledModules: nextModules })
+    if (res.success && res.data) {
+      const currentRoute = get().activeRoute
+      const routeDisabled =
+        (moduleId === 'library' &&
+          exists &&
+          (currentRoute === 'library-catalog' || currentRoute === 'library-labels')) ||
+        (moduleId === 'archives' &&
+          exists &&
+          (currentRoute === 'archives-list' || currentRoute === 'archives-labels'))
+
+      set({
+        settings: res.data,
+        activeRoute: routeDisabled ? 'hub' : currentRoute
+      })
+    }
+  },
+
+  setTheme: async (theme) => {
+    applyThemeToDocument(theme)
+    const res = await window.laStudio.settings.update({ theme })
+    if (res.success && res.data) {
+      set({ settings: res.data })
+    }
+  },
+
+  setLanguage: async (language) => {
+    document.documentElement.lang = language
+    const res = await window.laStudio.settings.update({ language })
+    if (res.success && res.data) {
+      set({ settings: res.data })
+    }
+  },
+
+  toggleSidebar: async () => {
+    const nextCollapsed = !get().settings.sidebarCollapsed
+    set((state) => ({
+      settings: { ...state.settings, sidebarCollapsed: nextCollapsed }
+    }))
+    await window.laStudio.settings.update({ sidebarCollapsed: nextCollapsed })
+  },
+
+  setInstitutionName: async (name) => {
+    const res = await window.laStudio.settings.update({ institutionName: name.trim() })
+    if (res.success && res.data) {
+      set({ settings: res.data })
+    }
+  },
+
+  resetOnboarding: async () => {
+    const res = await window.laStudio.settings.update({ onboardingCompleted: false })
+    if (res.success && res.data) {
+      set({ settings: res.data, activeRoute: 'hub' })
+    }
+  }
+}))

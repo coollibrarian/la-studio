@@ -1,0 +1,250 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --la-canvas: #faf8f3;
+  --la-surface: #ffffff;
+  --la-surface-subtle: #f3efe4;
+  --la-sidebar: #efeadd;
+  --la-border: #e2d9c5;
+  --la-border-strong: #c8b896;
+  --la-ink: #171614;
+  --la-ink-secondary: #4a453b;
+  --la-ink-muted: #6e6656;
+  --la-accent: #9a742b;
+  --la-accent-hover: #7f5e1f;
+  --la-accent-soft: #f6eed9;
+  --la-library: #9a742b;
+  --la-library-soft: #f6eed9;
+  --la-archives: #2b6b59;
+  --la-archives-soft: #e6f2ee;
+  --la-utility: #8b5a24;
+  --la-utility-soft: #f8ecd9;
+  --la-danger: #b4233c;
+  --la-danger-soft: #fde8ec;
+  --la-gold: #d6b46c;
+  --la-shadow-sm: 0 1px 2px rgba(23, 22, 20, 0.06);
+  --la-shadow-md: 0 8px 22px -6px rgba(23, 22, 20, 0.1), 0 2px 6px -2px rgba(154, 116, 43, 0.08);
+}
+
+.dark {
+  --la-canvas: #0e0e0d;
+  --la-surface: #171715;
+  --la-surface-subtle: #201f1c;
+  --la-sidebar: #121210;
+  --la-border: #2c2922;
+  --la-border-strong: #463f30;
+  --la-ink: #f7f4ec;
+  --la-ink-secondary: #cfc8b8;
+  --la-ink-muted: #99917f;
+  --la-accent: #d6b46c;
+  --la-accent-hover: #e5c886;
+  --la-accent-soft: #292317;
+  --la-library: #d6b46c;
+  --la-library-soft: #292317;
+  --la-archives: #5bb99e;
+  --la-archives-soft: #152822;
+  --la-utility: #e2a856;
+  --la-utility-soft: #2b2114;
+  --la-danger: #fb7185;
+  --la-danger-soft: #31171d;
+  --la-gold: #d6b46c;
+  --la-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --la-shadow-md: 0 12px 28px -6px rgba(0, 0, 0, 0.65);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--la-canvas);
+  color: var(--la-ink);
+  font-family:
+    'Segoe UI Variable Text',
+    'Segoe UI',
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  text-rendering: optimizeLegibility;
+  caret-color: var(--la-accent);
+}
+
+::selection {
+  background-color: var(--la-accent-soft);
+  color: var(--la-ink);
+}
+
+a,
+button {
+  text-underline-offset: 3px;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--la-accent);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Reusable semantic surface classes */
+.la-panel {
+  background-color: var(--la-surface);
+  border: 1px solid var(--la-border);
+  box-shadow: var(--la-shadow-sm);
+}
+
+.la-panel-subtle {
+  background-color: var(--la-surface-subtle);
+  border: 1px solid var(--la-border);
+}
+
+.la-input {
+  background-color: var(--la-surface-subtle);
+  border: 1px solid var(--la-border);
+  color: var(--la-ink);
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+
+.la-input::placeholder {
+  color: var(--la-ink-muted);
+}
+
+.la-input:hover {
+  border-color: var(--la-border-strong);
+}
+
+.la-input:focus {
+  background-color: var(--la-surface);
+  border-color: var(--la-accent);
+}
+
+/* Tactile 3D Studio interactions */
+.la-btn-3d {
+  position: relative;
+  transform: translate3d(0, 0, 0);
+  box-shadow:
+    0 2px 0 rgba(24, 24, 27, 0.14),
+    0 4px 10px -2px rgba(24, 24, 27, 0.1);
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 140ms ease-out,
+    opacity 140ms ease-out;
+}
+
+.la-btn-3d:hover:not(:disabled) {
+  transform: translate3d(0, -1px, 0);
+  box-shadow:
+    0 3px 0 rgba(24, 24, 27, 0.16),
+    0 8px 16px -4px rgba(24, 24, 27, 0.14);
+}
+
+.la-btn-3d:active:not(:disabled) {
+  transform: translate3d(0, 1.5px, 0) scale(0.985);
+  box-shadow:
+    0 0 0 rgba(24, 24, 27, 0.12),
+    0 1px 3px rgba(24, 24, 27, 0.08);
+}
+
+.la-press-3d {
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms ease-out,
+    background-color 150ms ease-out;
+}
+
+.la-press-3d:active:not(:disabled) {
+  transform: translate3d(0, 1px, 0) scale(0.988);
+}
+
+/* 3D depth-slide entrance when switching pages/tabs */
+@keyframes la-stage-in {
+  0% {
+    opacity: 0;
+    transform: perspective(1100px) translate3d(0, 10px, -22px) rotateX(1.8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1100px) translate3d(0, 0, 0) rotateX(0deg);
+  }
+}
+
+.la-stage-enter {
+  animation: la-stage-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: center top;
+  will-change: transform, opacity;
+}
+
+/* 3D floating emblem & sync bar animations */
+@keyframes la-emblem-float {
+  0%,
+  100% {
+    transform: perspective(700px) rotateX(10deg) rotateY(-12deg) translateY(0px);
+  }
+  50% {
+    transform: perspective(700px) rotateX(-6deg) rotateY(12deg) translateY(-5px);
+  }
+}
+
+@keyframes la-sync-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.la-emblem-3d {
+  animation: la-emblem-float 2.6s ease-in-out infinite;
+  transform-style: preserve-3d;
+  box-shadow:
+    0 14px 28px -8px rgba(24, 24, 27, 0.25),
+    0 4px 0 rgba(24, 24, 27, 0.18);
+}
+
+.la-sync-bar {
+  animation: la-sync-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Palette-matched subtle scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--la-border-strong);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--la-ink-muted);
+}
+
+/* Respect user reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

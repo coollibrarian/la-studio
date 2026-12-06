@@ -1,0 +1,301 @@
+import { useCallback, useEffect, useState } from 'react'
+import {
+  CheckCircle2,
+  Download,
+  FileSpreadsheet,
+  Pencil,
+  Plus,
+  Search,
+  Trash2
+} from 'lucide-react'
+import type { BookExportFormat, BookRecord } from '../../../../shared/types'
+import { IconCatalogBook } from '../../components/ui/studio-icons'
+import { useAppStore } from '../../stores/use-app-store'
+import { BookFormModal } from './book-form-modal'
+
+export function CatalogPage(): React.JSX.Element {
+  const refreshDbInfo = useAppStore((s) => s.refreshDbInfo)
+  const [books, setBooks] = useState<BookRecord[]>([])
+  const [loading, setLoading] = useState(true)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editingBook, setEditingBook] = useState<BookRecord | null>(null)
+  const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [exporting, setExporting] = useState<BookExportFormat | null>(null)
+
+  const showNotice = useCallback((type: 'success' | 'error', text: string) => {
+    setNotice({ type, text })
+    window.setTimeout(() => setNotice(null), 4000)
+  }, [])
+
+  const loadBooks = useCallback(async (query = '') => {
+    setLoading(true)
+    const res = await window.laStudio.library.listBooks(query)
+    if (res.success && res.data) {
+      setBooks(res.data)
+    }
+    setLoading(false)
+  }, [])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadBooks(searchQuery)
+    }, 180)
+    return () => window.clearTimeout(timer)
+  }, [searchQuery, loadBooks])
+
+  const handleOpenAdd = (): void => {
+    setEditingBook(null)
+    setModalOpen(true)
+  }
+
+  const handleOpenEdit = (book: BookRecord): void => {
+    setEditingBook(book)
+    setModalOpen(true)
+  }
+
+  const handleSaved = async (message: string): Promise<void> => {
+    await Promise.all([loadBooks(searchQuery), refreshDbInfo()])
+    showNotice('success', message)
+  }
+
+  const handleDelete = async (book: BookRecord): Promise<void> => {
+    const confirmed = window.confirm(`Hapus buku "${book.title}" dari katalog lokal?`)
+    if (!confirmed) return
+
+    const res = await window.laStudio.library.deleteBook(book.id)
+    if (res.success) {
+      await Promise.all([loadBooks(searchQuery), refreshDbInfo()])
+      showNotice('success', res.message)
+    } else {
+      showNotice('error', res.message)
+    }
+  }
+
+  const handleExport = async (format: BookExportFormat): Promise<void> => {
+    setExporting(format)
+    const res = await window.laStudio.library.exportBooks(format)
+    setExporting(null)
+
+    if (res.success && res.data) {
+      showNotice('success', `${res.message} Tersimpan di: ${res.data.filePath}`)
+    } else if (res.message !== 'Ekspor dibatalkan.') {
+      showNotice('error', res.message)
+    }
+  }
+
+  const totalCopies = books.reduce((sum, item) => sum + item.copies, 0)
+
+  return (
+    <div className="space-y-5">
+      {/* Feedback banner */}
+      {notice && (
+        <div
+          className={
+            notice.type === 'success'
+              ? 'flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300'
+              : 'flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300'
+          }
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span className="break-all">{notice.text}</span>
+        </div>
+      )}
+
+      {/* Top action bar */}
+      <div className="la-panel flex flex-col gap-3 rounded-xl p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex-1 sm:max-w-sm">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--la-ink-muted)]" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari judul, pengarang, ISBN, nomor panggil..."
+            className="la-input w-full rounded-lg py-2 pr-3 pl-9 text-xs"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={exporting !== null || books.length === 0}
+            onClick={() => void handleExport('slims-csv')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)] disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5 text-[var(--la-library)]" />
+            {exporting === 'slims-csv' ? 'Mengekspor...' : 'Ekspor CSV SLiMS'}
+          </button>
+
+          <button
+            type="button"
+            disabled={exporting !== null || books.length === 0}
+            onClick={() => void handleExport('excel-csv')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)] disabled:opacity-50"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-[var(--la-archives)]" />
+            {exporting === 'excel-csv' ? 'Mengekspor...' : 'Ekspor Excel (CSV)'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenAdd}
+            className="la-btn-3d inline-flex items-center gap-1.5 rounded-lg bg-[var(--la-ink)] px-3.5 py-2 text-xs font-semibold text-[var(--la-surface)]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Tambah Buku
+          </button>
+        </div>
+      </div>
+
+      {/* Summary strip */}
+      <div className="flex items-center justify-between px-1 text-xs text-[var(--la-ink-muted)] tabular-nums">
+        <span>
+          Menampilkan <strong className="text-[var(--la-ink)]">{books.length}</strong> judul (
+          {totalCopies} eksemplar)
+        </span>
+        <span>Format SLiMS CSV siap diimpor di Bibliografi → Import Data (SLiMS 9)</span>
+      </div>
+
+      {/* Data table */}
+      <div className="la-panel overflow-hidden rounded-xl">
+        {loading ? (
+          <div className="divide-y divide-[var(--la-border)] p-4">
+            {[1, 2, 3, 4].map((row) => (
+              <div key={row} className="flex items-center gap-4 py-3">
+                <div className="h-4 w-1/3 animate-pulse rounded bg-[var(--la-surface-subtle)]" />
+                <div className="h-4 w-24 animate-pulse rounded bg-[var(--la-surface-subtle)]" />
+                <div className="h-4 w-20 animate-pulse rounded bg-[var(--la-surface-subtle)]" />
+                <div className="ml-auto h-4 w-16 animate-pulse rounded bg-[var(--la-surface-subtle)]" />
+              </div>
+            ))}
+          </div>
+        ) : books.length === 0 ? (
+          <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--la-border)] bg-[var(--la-surface-subtle)] text-[var(--la-library)]">
+              <IconCatalogBook className="h-6 w-6" />
+            </div>
+            <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
+              {searchQuery ? 'Tidak ada buku yang cocok' : 'Katalog lokal masih kosong'}
+            </h3>
+            <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
+              {searchQuery
+                ? 'Coba kata kunci pencarian lain atau hapus filter pencarian.'
+                : 'Mulai tambahkan buku baru lewat pencarian ISBN otomatis maupun input manual.'}
+            </p>
+            {!searchQuery && (
+              <button
+                type="button"
+                onClick={handleOpenAdd}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Tambah Buku Pertama
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+                  <th className="px-4 py-3">Judul & Pengarang</th>
+                  <th className="px-4 py-3">ISBN</th>
+                  <th className="px-4 py-3">Penerbit / Tahun</th>
+                  <th className="px-4 py-3">Nomor Panggil</th>
+                  <th className="px-4 py-3">Barcode</th>
+                  <th className="px-4 py-3 text-center">Eks</th>
+                  <th className="px-4 py-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                {books.map((book) => (
+                  <tr
+                    key={book.id}
+                    className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                  >
+                    <td className="max-w-xs px-4 py-3">
+                      <div className="font-semibold text-[var(--la-ink)]">{book.title}</div>
+                      <div className="mt-0.5 truncate text-[11px] text-[var(--la-ink-muted)]">
+                        {book.author || '—'}
+                      </div>
+                      {book.customMetadata.length > 0 && (
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {book.customMetadata.slice(0, 3).map((meta, idx) => (
+                            <span
+                              key={`${meta.key}-${idx}`}
+                              className="inline-block rounded border border-[var(--la-border)] bg-[var(--la-surface-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--la-ink-secondary)]"
+                            >
+                              <strong className="font-medium">{meta.key}:</strong>{' '}
+                              {meta.value || '—'}
+                            </span>
+                          ))}
+                          {book.customMetadata.length > 3 && (
+                            <span className="inline-block rounded bg-[var(--la-surface-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--la-ink-muted)]">
+                              +{book.customMetadata.length - 3} lainnya
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                      {book.isbn || '—'}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                      <div>{book.publisher || '—'}</div>
+                      {book.publishYear && (
+                        <div className="text-[11px] text-slate-400">{book.publishYear}</div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {book.callNumber ? (
+                        <span className="inline-block rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">
+                          {book.callNumber}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                      {book.barcode || '—'}
+                    </td>
+                    <td className="px-4 py-3 text-center font-medium text-slate-700 dark:text-slate-300">
+                      {book.copies}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEdit(book)}
+                          title="Edit buku"
+                          className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(book)}
+                          title="Hapus buku"
+                          className="rounded-md p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <BookFormModal
+        open={modalOpen}
+        editingBook={editingBook}
+        nextSequence={books.length + 1}
+        onClose={() => setModalOpen(false)}
+        onSaved={handleSaved}
+      />
+    </div>
+  )
+}
