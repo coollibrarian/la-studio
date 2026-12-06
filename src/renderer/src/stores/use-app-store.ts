@@ -25,6 +25,8 @@ interface AppState {
   setRoute: (route: RouteId) => void
   completeOnboarding: (modules: ModuleId[], profile: UserProfile) => Promise<void>
   updateProfile: (profile: UserProfile) => Promise<void>
+  downloadModule: (moduleId: ModuleId) => Promise<{ success: boolean; message: string }>
+  uninstallModule: (moduleId: ModuleId) => Promise<{ success: boolean; message: string }>
   toggleModule: (moduleId: ModuleId) => Promise<void>
   setTheme: (theme: ThemeMode) => Promise<void>
   setLanguage: (language: AppLanguage) => Promise<void>
@@ -122,7 +124,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   completeOnboarding: async (modules, profile) => {
-    const safeModules: ModuleId[] = modules.length > 0 ? modules : ['library', 'archives']
+    const installed = get().settings.installedModules
+    const safeModules: ModuleId[] = modules.filter((m) => installed.includes(m))
     const cleanProfile: UserProfile = {
       fullName: profile.fullName.trim(),
       roleTitle: profile.roleTitle.trim(),
@@ -168,12 +171,41 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
+  downloadModule: async (moduleId) => {
+    const res = await window.laStudio.modules.download(moduleId)
+    if (res.success && res.data) {
+      set({ settings: res.data.settings })
+      return { success: true, message: res.message }
+    }
+    return { success: false, message: res.message }
+  },
+
+  uninstallModule: async (moduleId) => {
+    const res = await window.laStudio.modules.uninstall(moduleId)
+    if (res.success && res.data) {
+      const currentRoute = get().activeRoute
+      const routeRemoved =
+        (moduleId === 'library' &&
+          (currentRoute === 'library-catalog' || currentRoute === 'library-labels')) ||
+        (moduleId === 'archives' &&
+          (currentRoute === 'archives-list' || currentRoute === 'archives-labels'))
+
+      set({
+        settings: res.data,
+        activeRoute: routeRemoved ? 'hub' : currentRoute
+      })
+      return { success: true, message: res.message }
+    }
+    return { success: false, message: res.message }
+  },
+
   toggleModule: async (moduleId) => {
-    const current = get().settings.enabledModules
-    const exists = current.includes(moduleId)
+    const { installedModules, enabledModules } = get().settings
+    if (!installedModules.includes(moduleId)) return
+    const exists = enabledModules.includes(moduleId)
     const nextModules = exists
-      ? current.filter((m) => m !== moduleId)
-      : [...current, moduleId]
+      ? enabledModules.filter((m) => m !== moduleId)
+      : [...enabledModules, moduleId]
 
     const res = await window.laStudio.settings.update({ enabledModules: nextModules })
     if (res.success && res.data) {

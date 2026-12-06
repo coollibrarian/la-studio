@@ -5,6 +5,7 @@ import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import { closeDatabase, initDatabase } from './db/database'
 import { registerArchivesIpc } from './ipc/archives-ipc'
 import { registerLibraryIpc } from './ipc/library-ipc'
+import { registerModulesIpc } from './ipc/modules-ipc'
 import { registerPrintIpc } from './ipc/print-ipc'
 import { registerRenamerIpc } from './ipc/renamer-ipc'
 import { registerSettingsIpc } from './ipc/settings-ipc'
@@ -12,10 +13,15 @@ import { registerSettingsIpc } from './ipc/settings-ipc'
 function resolveAppIconPath(): string | undefined {
   const candidates = app.isPackaged
     ? [
+        join(process.resourcesPath, 'resources', 'icon.ico'),
+        join(process.resourcesPath, 'icon.ico'),
         join(process.resourcesPath, 'resources', 'icon.jpg'),
         join(process.resourcesPath, 'icon.jpg')
       ]
-    : [join(__dirname, '../../resources/icon.jpg')]
+    : [
+        join(__dirname, '../../resources/icon.ico'),
+        join(__dirname, '../../resources/icon.jpg')
+      ]
 
   return candidates.find((p) => existsSync(p))
 }
@@ -64,6 +70,7 @@ app.whenReady().then(async () => {
 
   await initDatabase()
   registerSettingsIpc()
+  registerModulesIpc()
   registerLibraryIpc()
   registerArchivesIpc()
   registerRenamerIpc()

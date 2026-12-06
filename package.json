@@ -34,7 +34,10 @@
         "to": "resources"
       }
     ],
+    "afterPack": "scripts/after-pack.cjs",
     "win": {
+      "icon": "resources/icon.ico",
+      "signAndEditExecutable": false,
       "target": [
         "nsis",
         "portable"
@@ -43,7 +46,14 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true
+      "createDesktopShortcut": true,
+      "installerIcon": "resources/icon.ico",
+      "uninstallerIcon": "resources/icon.ico",
+      "installerHeaderIcon": "resources/icon.ico",
+      "artifactName": "LA-Studio-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "LA-Studio-Portable-${version}.${ext}"
     }
   },
   "dependencies": {

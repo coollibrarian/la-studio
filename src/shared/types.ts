@@ -44,12 +44,21 @@ export interface UserProfile {
 
 export interface AppSettings {
   onboardingCompleted: boolean
+  installedModules: ModuleId[]
   enabledModules: ModuleId[]
   theme: ThemeMode
   language: AppLanguage
   sidebarCollapsed: boolean
   institutionName: string
   profile: UserProfile
+}
+
+export interface ModuleDownloadResult {
+  moduleId: ModuleId
+  version: string
+  installedAt: string
+  sizeBytes: number
+  settings: AppSettings
 }
 
 export interface DatabaseInfo {
@@ -193,7 +202,8 @@ export const DEFAULT_USER_PROFILE: UserProfile = {
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   onboardingCompleted: false,
-  enabledModules: ['library', 'archives'],
+  installedModules: [],
+  enabledModules: [],
   theme: 'light',
   language: 'id',
   sidebarCollapsed: false,

@@ -1,0 +1,14 @@
+{
+  "id": "archives",
+  "name": "Modul Arsiparis",
+  "version": "1.0.0",
+  "minAppVersion": "1.0.0",
+  "description": "Paket modul pemberkasan dan retensi kearsipan: Daftar Arsip Terstruktur, Kalkulator Jadwal Retensi Arsip (JRA), Ekspor Excel/PDF, dan Cetak Label Boks & Map Arsip.",
+  "features": [
+    "archive-listing",
+    "jra-retention-calculator",
+    "export-archive-csv-pdf",
+    "box-folder-labels"
+  ],
+  "updatedAt": "2026-12-06"
+}

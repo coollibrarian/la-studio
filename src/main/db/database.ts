@@ -160,12 +160,16 @@ function upsertSettingRow(key: string, value: string): void {
 
 export function getAppSettings(): AppSettings {
   const rawOnboarding = getSettingRow('onboardingCompleted')
+  const rawInstalledModules = getSettingRow('installedModules')
   const rawModules = getSettingRow('enabledModules')
   const rawTheme = getSettingRow('theme')
   const rawLanguage = getSettingRow('language')
   const rawSidebar = getSettingRow('sidebarCollapsed')
   const rawInstitution = getSettingRow('institutionName')
   const rawProfile = getSettingRow('userProfile')
+
+  const onboardingCompleted =
+    rawOnboarding !== null ? rawOnboarding === 'true' : DEFAULT_APP_SETTINGS.onboardingCompleted
 
   let enabledModules: ModuleId[] = DEFAULT_APP_SETTINGS.enabledModules
   if (rawModules) {
@@ -180,6 +184,26 @@ export function getAppSettings(): AppSettings {
       enabledModules = DEFAULT_APP_SETTINGS.enabledModules
     }
   }
+
+  let installedModules: ModuleId[] = DEFAULT_APP_SETTINGS.installedModules
+  if (rawInstalledModules) {
+    try {
+      const parsed: unknown = JSON.parse(rawInstalledModules)
+      if (Array.isArray(parsed)) {
+        installedModules = parsed.filter(
+          (item): item is ModuleId => item === 'library' || item === 'archives'
+        )
+      }
+    } catch {
+      installedModules = DEFAULT_APP_SETTINGS.installedModules
+    }
+  } else if (onboardingCompleted && enabledModules.length > 0) {
+    // Migration fallback for existing local databases created before installedModules existed
+    installedModules = [...enabledModules]
+  }
+
+  // Only installed modules can be enabled
+  enabledModules = enabledModules.filter((m) => installedModules.includes(m))
 
   const theme: ThemeMode =
     rawTheme === 'light' || rawTheme === 'dark' || rawTheme === 'system'
@@ -213,8 +237,8 @@ export function getAppSettings(): AppSettings {
   const effectiveInstitution = profile.institutionName || rawInstitution || ''
 
   return {
-    onboardingCompleted:
-      rawOnboarding !== null ? rawOnboarding === 'true' : DEFAULT_APP_SETTINGS.onboardingCompleted,
+    onboardingCompleted,
+    installedModules,
     enabledModules,
     theme,
     language,
@@ -239,14 +263,22 @@ export function saveAppSettings(partial: Partial<AppSettings>): AppSettings {
   const syncedInstitution = mergedProfile.institutionName.trim()
   mergedProfile.institutionName = syncedInstitution
 
+  const nextInstalled = partial.installedModules ?? current.installedModules
+  const nextEnabled = (partial.enabledModules ?? current.enabledModules).filter((m) =>
+    nextInstalled.includes(m)
+  )
+
   const next: AppSettings = {
     ...current,
     ...partial,
+    installedModules: nextInstalled,
+    enabledModules: nextEnabled,
     institutionName: syncedInstitution,
     profile: mergedProfile
   }
 
   upsertSettingRow('onboardingCompleted', String(next.onboardingCompleted))
+  upsertSettingRow('installedModules', JSON.stringify(next.installedModules))
   upsertSettingRow('enabledModules', JSON.stringify(next.enabledModules))
   upsertSettingRow('theme', next.theme)
   upsertSettingRow('language', next.language)

@@ -10,6 +10,8 @@ import type {
   ExportResult,
   IpcResponse,
   IsbnLookupResult,
+  ModuleDownloadResult,
+  ModuleId,
   PdfExportPayload,
   PdfExportResult,
   RenameExecutionResult,
@@ -21,6 +23,10 @@ export interface LaStudioApi {
   settings: {
     get: () => Promise<IpcResponse<AppSettings>>
     update: (partial: Partial<AppSettings>) => Promise<IpcResponse<AppSettings>>
+  }
+  modules: {
+    download: (moduleId: ModuleId) => Promise<IpcResponse<ModuleDownloadResult>>
+    uninstall: (moduleId: ModuleId) => Promise<IpcResponse<AppSettings>>
   }
   system: {
     getDbInfo: () => Promise<IpcResponse<DatabaseInfo>>
@@ -52,6 +58,10 @@ const api: LaStudioApi = {
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),
     update: (partial) => ipcRenderer.invoke('settings:update', partial)
+  },
+  modules: {
+    download: (moduleId) => ipcRenderer.invoke('modules:download', moduleId),
+    uninstall: (moduleId) => ipcRenderer.invoke('modules:uninstall', moduleId)
   },
   system: {
     getDbInfo: () => ipcRenderer.invoke('system:db-info'),

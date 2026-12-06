@@ -1,0 +1,15 @@
+{
+  "id": "library",
+  "name": "Modul Pustakawan",
+  "version": "1.0.0",
+  "minAppVersion": "1.0.0",
+  "description": "Paket modul pengolahan koleksi perpustakaan: Katalog Cepat (ISBN & Manual), Ekspor CSV SLiMS 9 / Excel, Panduan DDC, dan Cetak Label Punggung + Barcode.",
+  "features": [
+    "catalog-isbn-manual",
+    "export-slims-csv",
+    "export-excel-csv",
+    "ddc-call-number",
+    "spine-barcode-labels"
+  ],
+  "updatedAt": "2026-12-06"
+}

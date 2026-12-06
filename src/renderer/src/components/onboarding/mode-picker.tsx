@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, ArrowRight, Building2, Check, UserRound } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Building2, Check, CloudDownload, Loader2, UserRound } from 'lucide-react'
 import type { InstitutionType, ModuleId, UserProfile } from '../../../../shared/types'
 import { useAppStore } from '../../stores/use-app-store'
 import { cn } from '../../utils/cn'
@@ -75,7 +75,7 @@ const ROLE_SUGGESTIONS = [
 ]
 
 export function ModePicker(): React.JSX.Element {
-  const { settings, completeOnboarding } = useAppStore()
+  const { settings, downloadModule, completeOnboarding } = useAppStore()
   const [step, setStep] = useState<1 | 2>(1)
   const [selected, setSelected] = useState<SelectionMode>('both')
   const [profile, setProfile] = useState<UserProfile>({
@@ -84,6 +84,7 @@ export function ModePicker(): React.JSX.Element {
   })
   const [errorText, setErrorText] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [progressText, setProgressText] = useState('')
 
   const handleContinue = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
@@ -98,9 +99,29 @@ export function ModePicker(): React.JSX.Element {
 
     setErrorText('')
     setSubmitting(true)
+
     const chosen = MODE_OPTIONS.find((opt) => opt.id === selected)
-    await completeOnboarding(chosen ? chosen.modules : ['library', 'archives'], profile)
+    const targetModules: ModuleId[] = chosen ? chosen.modules : ['library', 'archives']
+
+    for (const modId of targetModules) {
+      const latestInstalled = useAppStore.getState().settings.installedModules
+      if (latestInstalled.includes(modId)) continue
+
+      const label = modId === 'library' ? 'Modul Pustakawan' : 'Modul Arsiparis'
+      setProgressText(`Mengunduh ${label} secara online...`)
+      const result = await downloadModule(modId)
+      if (!result.success) {
+        setSubmitting(false)
+        setProgressText('')
+        setErrorText(result.message)
+        return
+      }
+    }
+
+    setProgressText('Menyimpan profil & menyiapkan LA Studio...')
+    await completeOnboarding(targetModules, profile)
     setSubmitting(false)
+    setProgressText('')
   }
 
   return (
@@ -125,11 +146,13 @@ export function ModePicker(): React.JSX.Element {
               </div>
             </div>
             <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--la-ink)]">
-              {step === 1 ? 'Pilih ruang kerja awalmu' : 'Lengkapi profil pengguna & instansi'}
+              {step === 1
+                ? 'Selamat datang — pilih modul kerja'
+                : 'Lengkapi profil pengguna & instansi'}
             </h1>
             <p className="mt-1 max-w-xl text-sm text-[var(--la-ink-secondary)]">
               {step === 1
-                ? 'Hanya modul yang kamu pilih yang akan muncul di sidebar. Kamu bisa mengubahnya kapan saja di menu Kelola Modul.'
+                ? 'Pilih modul Pustakawan, Arsiparis, atau keduanya. Modul yang dipilih akan diunduh secara online lalu dapat dipakai offline kapan saja.'
                 : 'Data profil ini tersimpan lokal di perangkatmu dan otomatis dipakai pada kop label serta tanda tangan laporan PDF.'}
             </p>
           </div>
@@ -224,11 +247,18 @@ export function ModePicker(): React.JSX.Element {
               })}
             </div>
 
-            <div className="flex justify-end">
+            <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+              <div className="inline-flex items-center gap-2 text-xs text-[var(--la-ink-muted)]">
+                <CloudDownload className="h-4 w-4 text-[var(--la-accent)]" />
+                <span>
+                  Setiap modul diunduh online secara manual — kamu bisa menambah modul lain nanti di
+                  menu Kelola Modul.
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="la-btn-3d inline-flex items-center gap-2 rounded-lg bg-[var(--la-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--la-surface)]"
+                className="la-btn-3d inline-flex shrink-0 items-center gap-2 rounded-lg bg-[var(--la-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--la-surface)]"
               >
                 Lanjut Isi Profil
                 <ArrowRight className="h-4 w-4" />
@@ -413,8 +443,17 @@ export function ModePicker(): React.JSX.Element {
                 disabled={submitting}
                 className="la-btn-3d inline-flex items-center gap-2 rounded-lg bg-[var(--la-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--la-surface)] disabled:opacity-60"
               >
-                {submitting ? 'Menyimpan Profil...' : 'Selesai & Buka LA Studio'}
-                <ArrowRight className="h-4 w-4" />
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {progressText || 'Mengunduh Modul...'}
+                  </>
+                ) : (
+                  <>
+                    Unduh Modul & Buka LA Studio
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
               </button>
             </div>
           </form>
