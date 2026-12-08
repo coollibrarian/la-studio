@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { AppShell } from './components/layout/app-shell'
+import { WindowEdgeControls } from './components/layout/window-edge-controls'
 import { ModePicker } from './components/onboarding/mode-picker'
 import { SyncScreen } from './components/ui/sync-screen'
 import { ArchiveLabelsPage } from './features/archives/archive-labels-page'
@@ -69,6 +70,7 @@ export function App(): React.JSX.Element {
 
   return (
     <>
+      <WindowEdgeControls />
       <SyncScreen mode={syncMode} stepText={syncStepText} visible={!initialized || syncing} />
 
       {initialized && !settings.onboardingCompleted && <ModePicker />}

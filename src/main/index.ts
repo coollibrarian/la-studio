@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { existsSync } from 'fs'
 import { join } from 'path'
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
@@ -33,13 +33,65 @@ function resolveAppIconPath(): string | undefined {
   return candidates.find((p) => existsSync(p))
 }
 
+function getWindowState(win: BrowserWindow | null): { isMaximized: boolean; isFullScreen: boolean } {
+  if (!win || win.isDestroyed()) {
+    return { isMaximized: false, isFullScreen: false }
+  }
+  return {
+    isMaximized: win.isMaximized(),
+    isFullScreen: win.isFullScreen()
+  }
+}
+
+function registerWindowControlsIpc(): void {
+  ipcMain.handle('window:get-state', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    return getWindowState(win)
+  })
+
+  ipcMain.handle('window:minimize', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (win && !win.isDestroyed()) {
+      win.minimize()
+    }
+  })
+
+  ipcMain.handle('window:toggle-maximize', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win || win.isDestroyed()) return { isMaximized: false, isFullScreen: false }
+    if (win.isFullScreen()) {
+      win.setFullScreen(false)
+    } else if (win.isMaximized()) {
+      win.unmaximize()
+    } else {
+      win.maximize()
+    }
+    return getWindowState(win)
+  })
+
+  ipcMain.handle('window:toggle-fullscreen', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win || win.isDestroyed()) return { isMaximized: false, isFullScreen: false }
+    win.setFullScreen(!win.isFullScreen())
+    return getWindowState(win)
+  })
+
+  ipcMain.handle('window:close', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (win && !win.isDestroyed()) {
+      win.close()
+    }
+  })
+}
+
 function createWindow(): void {
   const iconPath = resolveAppIconPath()
   const mainWindow = new BrowserWindow({
-    width: 1220,
-    height: 780,
+    width: 1280,
+    height: 800,
     minWidth: 960,
     minHeight: 640,
+    frame: false,
     show: false,
     autoHideMenuBar: true,
     ...(iconPath ? { icon: iconPath } : {}),
@@ -52,13 +104,36 @@ function createWindow(): void {
     }
   })
 
+  const emitWindowState = (): void => {
+    if (!mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+      mainWindow.webContents.send('window:state-changed', getWindowState(mainWindow))
+    }
+  }
+
+  mainWindow.on('maximize', emitWindowState)
+  mainWindow.on('unmaximize', emitWindowState)
+  mainWindow.on('enter-full-screen', emitWindowState)
+  mainWindow.on('leave-full-screen', emitWindowState)
+
   mainWindow.on('ready-to-show', () => {
+    mainWindow.maximize()
     mainWindow.show()
+    emitWindowState()
   })
 
+  // Security: only open http(s) links externally and block unexpected in-window navigation
   mainWindow.webContents.setWindowOpenHandler((details) => {
-    void shell.openExternal(details.url)
+    if (/^https?:\/\//i.test(details.url)) {
+      void shell.openExternal(details.url)
+    }
     return { action: 'deny' }
+  })
+
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    const devUrl = process.env['ELECTRON_RENDERER_URL']
+    if (is.dev && devUrl && url.startsWith(devUrl)) return
+    if (url.startsWith('file://')) return
+    event.preventDefault()
   })
 
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
@@ -76,6 +151,7 @@ app.whenReady().then(async () => {
   })
 
   await initDatabase()
+  registerWindowControlsIpc()
   registerSettingsIpc()
   registerModulesIpc()
   registerLibraryIpc()

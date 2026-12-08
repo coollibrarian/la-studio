@@ -240,6 +240,16 @@ export interface LaStudioApi {
     markLoanReturned: (id: number, fineAmount: number) => Promise<IpcResponse<null>>
     deleteLoan: (id: number) => Promise<IpcResponse<null>>
   }
+  windowControls: {
+    getState: () => Promise<{ isMaximized: boolean; isFullScreen: boolean }>
+    minimize: () => Promise<void>
+    toggleMaximize: () => Promise<{ isMaximized: boolean; isFullScreen: boolean }>
+    toggleFullscreen: () => Promise<{ isMaximized: boolean; isFullScreen: boolean }>
+    close: () => Promise<void>
+    onStateChanged: (
+      callback: (state: { isMaximized: boolean; isFullScreen: boolean }) => void
+    ) => () => void
+  }
 }
 
 const api: LaStudioApi = {
@@ -406,6 +416,25 @@ const api: LaStudioApi = {
     markLoanReturned: (id, fineAmount) =>
       ipcRenderer.invoke('circulation:loans:return', { id, fineAmount }),
     deleteLoan: (id) => ipcRenderer.invoke('circulation:loans:delete', id)
+  },
+  windowControls: {
+    getState: () => ipcRenderer.invoke('window:get-state'),
+    minimize: () => ipcRenderer.invoke('window:minimize'),
+    toggleMaximize: () => ipcRenderer.invoke('window:toggle-maximize'),
+    toggleFullscreen: () => ipcRenderer.invoke('window:toggle-fullscreen'),
+    close: () => ipcRenderer.invoke('window:close'),
+    onStateChanged: (callback) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        state: { isMaximized: boolean; isFullScreen: boolean }
+      ): void => {
+        callback(state)
+      }
+      ipcRenderer.on('window:state-changed', listener)
+      return () => {
+        ipcRenderer.removeListener('window:state-changed', listener)
+      }
+    }
   }
 }
 
