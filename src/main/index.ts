@@ -3,15 +3,19 @@ import { existsSync } from 'fs'
 import { join } from 'path'
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import { closeDatabase, initDatabase } from './db/database'
+import { registerArchiveLoansIpc } from './ipc/archive-loans-ipc'
 import { registerArchivesIpc } from './ipc/archives-ipc'
+import { registerCirculationIpc } from './ipc/circulation-ipc'
 import { registerDictionaryIpc } from './ipc/dictionary-ipc'
 import { registerLibraryIpc } from './ipc/library-ipc'
 import { registerModulesIpc } from './ipc/modules-ipc'
+import { registerOcrIpc } from './ipc/ocr-ipc'
 import { registerPdfToolkitIpc } from './ipc/pdf-toolkit-ipc'
 import { registerPrintIpc } from './ipc/print-ipc'
 import { registerRenamerIpc } from './ipc/renamer-ipc'
 import { registerSettingsIpc } from './ipc/settings-ipc'
 import { registerStockOpnameIpc } from './ipc/stock-opname-ipc'
+import { registerTeamSyncIpc } from './ipc/team-sync-ipc'
 
 function resolveAppIconPath(): string | undefined {
   const candidates = app.isPackaged
@@ -75,11 +79,15 @@ app.whenReady().then(async () => {
   registerSettingsIpc()
   registerModulesIpc()
   registerLibraryIpc()
+  registerCirculationIpc()
   registerArchivesIpc()
+  registerArchiveLoansIpc()
   registerDictionaryIpc()
   registerStockOpnameIpc()
   registerRenamerIpc()
   registerPdfToolkitIpc()
+  registerOcrIpc()
+  registerTeamSyncIpc()
   registerPrintIpc()
   createWindow()
 

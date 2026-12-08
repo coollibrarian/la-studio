@@ -11,23 +11,33 @@ import {
   Trash2,
   Upload
 } from 'lucide-react'
-import type { ArchiveAttachment, ArchiveRecord, ParsedCsvFile } from '../../../../shared/types'
+import type {
+  ArchiveAttachment,
+  ArchiveRecord,
+  ParsedCsvFile,
+  PendingOcrArchiveDraft
+} from '../../../../shared/types'
 import { CsvImportModal } from '../../components/ui/csv-import-modal'
 import { IconArchiveFolder } from '../../components/ui/studio-icons'
 import { useAppStore } from '../../stores/use-app-store'
 import { cn } from '../../utils/cn'
+import { useLang } from '../../utils/i18n'
 import { calculateJra } from '../../utils/jra-calculator'
 import { ArchiveFormModal } from './archive-form-modal'
 import {
   buildAnriDisposalPdfHtml,
   buildArchiveReportPdfHtml,
+  formatDevelopmentLevel,
+  formatJraBadge,
+  formatJraDetail,
   type AnriDisposalKind
 } from './archive-report-template'
 
 type StatusFilter = 'all' | 'aktif' | 'inaktif' | 'usul-musnah' | 'usul-serah' | 'dinilai-kembali'
 
 export function ArchivesPage(): React.JSX.Element {
-  const { settings, refreshDbInfo } = useAppStore()
+  const { settings, refreshDbInfo, consumePendingOcrArchiveDraft } = useAppStore()
+  const { lang, tr } = useLang()
   const [archives, setArchives] = useState<ArchiveRecord[]>([])
   const [attachmentsByArchive, setAttachmentsByArchive] = useState<
     Record<number, ArchiveAttachment[]>
@@ -37,7 +47,9 @@ export function ArchivesPage(): React.JSX.Element {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [modalOpen, setModalOpen] = useState(false)
   const [editingArchive, setEditingArchive] = useState<ArchiveRecord | null>(null)
+  const [ocrDraft, setOcrDraft] = useState<PendingOcrArchiveDraft | null>(null)
   const [exportingCsv, setExportingCsv] = useState(false)
+  const [exportingSrikandi, setExportingSrikandi] = useState(false)
   const [exportingPdf, setExportingPdf] = useState(false)
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [parsedCsv, setParsedCsv] = useState<ParsedCsvFile | null>(null)
@@ -47,6 +59,15 @@ export function ArchivesPage(): React.JSX.Element {
     setNotice({ type, text })
     window.setTimeout(() => setNotice(null), 4000)
   }, [])
+
+  useEffect(() => {
+    const draft = consumePendingOcrArchiveDraft()
+    if (draft) {
+      setEditingArchive(null)
+      setOcrDraft(draft)
+      setModalOpen(true)
+    }
+  }, [consumePendingOcrArchiveDraft])
 
   const loadArchives = useCallback(async (query = '') => {
     setLoading(true)
@@ -145,7 +166,12 @@ export function ArchivesPage(): React.JSX.Element {
   }
 
   const handleDelete = async (record: ArchiveRecord): Promise<void> => {
-    const confirmed = window.confirm(`Hapus berkas arsip "${record.description}"?`)
+    const confirmed = window.confirm(
+      tr(
+        `Hapus berkas arsip "${record.description}"?`,
+        `Delete archive record "${record.description}"?`
+      )
+    )
     if (!confirmed) return
 
     const res = await window.laStudio.archives.delete(record.id)
@@ -163,7 +189,25 @@ export function ArchivesPage(): React.JSX.Element {
     setExportingCsv(false)
 
     if (res.success && res.data) {
-      showNotice('success', `${res.message} Tersimpan di: ${res.data.filePath}`)
+      showNotice(
+        'success',
+        `${res.message} ${tr('Tersimpan di:', 'Saved to:')} ${res.data.filePath}`
+      )
+    } else if (res.message !== 'Ekspor dibatalkan.') {
+      showNotice('error', res.message)
+    }
+  }
+
+  const handleExportSrikandiCsv = async (): Promise<void> => {
+    setExportingSrikandi(true)
+    const res = await window.laStudio.archives.exportSrikandiCsv()
+    setExportingSrikandi(false)
+
+    if (res.success && res.data) {
+      showNotice(
+        'success',
+        `${res.message} ${tr('Tersimpan di:', 'Saved to:')} ${res.data.filePath}`
+      )
     } else if (res.message !== 'Ekspor dibatalkan.') {
       showNotice('error', res.message)
     }
@@ -190,23 +234,29 @@ export function ArchivesPage(): React.JSX.Element {
 
   const handleExportPdf = async (): Promise<void> => {
     if (visibleEntries.length === 0) {
-      showNotice('error', 'Tidak ada data arsip untuk dicetak ke PDF.')
+      showNotice(
+        'error',
+        tr(
+          'Tidak ada data arsip untuk dicetak ke PDF.',
+          'No archive records available to export to PDF.'
+        )
+      )
       return
     }
 
     setExportingPdf(true)
     const filterLabel =
       statusFilter === 'all'
-        ? 'SEMUA STATUS'
+        ? tr('SEMUA STATUS', 'ALL STATUSES')
         : statusFilter === 'aktif'
-          ? 'ARSIP AKTIF'
+          ? tr('ARSIP AKTIF', 'ACTIVE RECORDS')
           : statusFilter === 'inaktif'
-            ? 'ARSIP INAKTIF'
+            ? tr('ARSIP INAKTIF', 'INACTIVE RECORDS')
             : statusFilter === 'usul-musnah'
-              ? 'SIAP USUL MUSNAH'
+              ? tr('SIAP USUL MUSNAH', 'DISPOSAL LIST')
               : statusFilter === 'usul-serah'
-                ? 'SIAP USUL SERAH (PERMANEN)'
-                : 'PERLU DINILAI KEMBALI'
+                ? tr('SIAP USUL SERAH (PERMANEN)', 'TRANSFER LIST (PERMANENT)')
+                : tr('PERLU DINILAI KEMBALI', 'NEEDS REAPPRAISAL')
 
     const html = buildArchiveReportPdfHtml(
       visibleEntries.map((e) => e.item),
@@ -216,14 +266,15 @@ export function ArchivesPage(): React.JSX.Element {
         officerName: settings.profile.fullName,
         officerRole: settings.profile.roleTitle,
         officerId: settings.profile.employeeId,
-        city: settings.profile.city
+        city: settings.profile.city,
+        language: settings.language
       }
     )
 
     const dateStamp = new Date().toISOString().slice(0, 10)
     const res = await window.laStudio.system.exportPdf({
       html,
-      defaultFileName: `la-studio-daftar-arsip-${dateStamp}.pdf`,
+      defaultFileName: `la-studio-${tr('daftar-arsip', 'archive-register')}-${dateStamp}.pdf`,
       landscape: true
     })
     setExportingPdf(false)
@@ -248,8 +299,14 @@ export function ArchivesPage(): React.JSX.Element {
       showNotice(
         'error',
         kind === 'usul-musnah'
-          ? 'Belum ada arsip yang melewati masa retensi dengan nasib akhir Musnah.'
-          : 'Belum ada arsip yang melewati masa retensi dengan nasib akhir Permanen.'
+          ? tr(
+              'Belum ada arsip yang melewati masa retensi dengan nasib akhir Musnah.',
+              'No records past their retention period with a Destroy / Disposal final action yet.'
+            )
+          : tr(
+              'Belum ada arsip yang melewati masa retensi dengan nasib akhir Permanen.',
+              'No records past their retention period with a Permanent final action yet.'
+            )
       )
       return
     }
@@ -261,13 +318,18 @@ export function ArchivesPage(): React.JSX.Element {
       officerName: settings.profile.fullName,
       officerRole: settings.profile.roleTitle,
       officerId: settings.profile.employeeId,
-      city: settings.profile.city
+      city: settings.profile.city,
+      language: settings.language
     })
 
     const dateStamp = new Date().toISOString().slice(0, 10)
+    const fileSlug =
+      kind === 'usul-musnah'
+        ? tr('anri-usul-musnah', 'anri-disposal-list')
+        : tr('anri-usul-serah', 'anri-transfer-list')
     const res = await window.laStudio.system.exportPdf({
       html,
-      defaultFileName: `anri-${kind}-${dateStamp}.pdf`,
+      defaultFileName: `${fileSlug}-${dateStamp}.pdf`,
       landscape: false
     })
     setExportingPdf(false)
@@ -288,38 +350,41 @@ export function ArchivesPage(): React.JSX.Element {
   }> = [
     {
       id: 'all',
-      label: 'Semua Berkas',
+      label: tr('Semua Berkas', 'All Records'),
       count: stats.total,
       accentClass: 'text-slate-900 dark:text-white'
     },
     {
       id: 'aktif',
-      label: 'Arsip Aktif',
+      label: tr('Arsip Aktif', 'Active Records'),
       count: stats.aktif,
       accentClass: 'text-emerald-600 dark:text-emerald-400'
     },
     {
       id: 'inaktif',
-      label: 'Arsip Inaktif',
-      subLabel: stats.inaktifThisYear > 0 ? `+${stats.inaktifThisYear} thn ini` : undefined,
+      label: tr('Arsip Inaktif', 'Inactive Records'),
+      subLabel:
+        stats.inaktifThisYear > 0
+          ? tr(`+${stats.inaktifThisYear} thn ini`, `+${stats.inaktifThisYear} this yr`)
+          : undefined,
       count: stats.inaktif,
       accentClass: 'text-amber-600 dark:text-amber-400'
     },
     {
       id: 'usul-musnah',
-      label: 'Siap Usul Musnah',
+      label: tr('Siap Usul Musnah', 'Disposal List'),
       count: stats.usulMusnah,
       accentClass: 'text-rose-600 dark:text-rose-400'
     },
     {
       id: 'usul-serah',
-      label: 'Usul Serah (Permanen)',
+      label: tr('Usul Serah (Permanen)', 'Transfer List (Permanent)'),
       count: stats.usulSerah,
       accentClass: 'text-sky-600 dark:text-sky-400'
     },
     {
       id: 'dinilai-kembali',
-      label: 'Dinilai Kembali',
+      label: tr('Dinilai Kembali', 'Reappraise'),
       count: stats.dinilaiKembali,
       accentClass: 'text-purple-600 dark:text-purple-400'
     }
@@ -382,9 +447,17 @@ export function ArchivesPage(): React.JSX.Element {
       {(stats.usulMusnah > 0 || stats.usulSerah > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-xs dark:border-amber-900/60 dark:bg-amber-950/30">
           <span className="font-medium text-amber-900 dark:text-amber-200">
-            Tersedia arsip siap penyusutan (Standar ANRI):{' '}
-            <strong>{stats.usulMusnah} Usul Musnah</strong> •{' '}
-            <strong>{stats.usulSerah} Usul Serah</strong>
+            {tr(
+              'Tersedia arsip siap penyusutan (Standar ANRI):',
+              'Records ready for disposition (ANRI Standard):'
+            )}{' '}
+            <strong>
+              {stats.usulMusnah} {tr('Usul Musnah', 'Disposal List')}
+            </strong>{' '}
+            •{' '}
+            <strong>
+              {stats.usulSerah} {tr('Usul Serah', 'Transfer List')}
+            </strong>
           </span>
           <div className="flex flex-wrap items-center gap-2">
             {stats.usulMusnah > 0 && (
@@ -395,7 +468,10 @@ export function ArchivesPage(): React.JSX.Element {
                 className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
               >
                 <FileText className="h-3.5 w-3.5" />
-                Buat Daftar Usul Musnah + BA (PDF)
+                {tr(
+                  'Buat Daftar Usul Musnah + BA (PDF)',
+                  'Generate Disposal List + Certificate (PDF)'
+                )}
               </button>
             )}
             {stats.usulSerah > 0 && (
@@ -406,7 +482,10 @@ export function ArchivesPage(): React.JSX.Element {
                 className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
               >
                 <FileText className="h-3.5 w-3.5" />
-                Buat Daftar Usul Serah + BA (PDF)
+                {tr(
+                  'Buat Daftar Usul Serah + BA (PDF)',
+                  'Generate Transfer List + Certificate (PDF)'
+                )}
               </button>
             )}
           </div>
@@ -421,7 +500,10 @@ export function ArchivesPage(): React.JSX.Element {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari uraian, kode klasifikasi, nomor boks, rak..."
+            placeholder={tr(
+              'Cari uraian, kode klasifikasi, nomor boks, rak...',
+              'Search description, classification code, box no., rack...'
+            )}
             className="la-input w-full rounded-lg py-2 pr-3 pl-9 text-xs"
           />
         </div>
@@ -433,17 +515,20 @@ export function ArchivesPage(): React.JSX.Element {
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-archives)] hover:text-[var(--la-ink)]"
           >
             <Upload className="h-3.5 w-3.5 text-[var(--la-archives)]" />
-            Impor CSV
+            {tr('Impor CSV', 'Import CSV')}
           </button>
 
           <button
             type="button"
             onClick={() => void handleDownloadTemplate()}
-            title="Unduh contoh file CSV agar format kolom langsung sesuai"
+            title={tr(
+              'Unduh contoh file CSV agar format kolom langsung sesuai',
+              'Download a sample CSV file with matching column headers'
+            )}
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface-subtle)] px-2.5 py-2 text-xs font-medium text-[var(--la-ink-muted)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)]"
           >
             <Download className="h-3.5 w-3.5" />
-            Template CSV
+            {tr('Template CSV', 'CSV Template')}
           </button>
 
           <button
@@ -453,7 +538,25 @@ export function ArchivesPage(): React.JSX.Element {
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)] disabled:opacity-50"
           >
             <FileSpreadsheet className="h-3.5 w-3.5 text-[var(--la-archives)]" />
-            {exportingCsv ? 'Mengekspor...' : 'Ekspor Excel (CSV)'}
+            {exportingCsv
+              ? tr('Mengekspor...', 'Exporting...')
+              : tr('Ekspor Excel (CSV)', 'Export Excel (CSV)')}
+          </button>
+
+          <button
+            type="button"
+            disabled={exportingSrikandi || archives.length === 0}
+            onClick={() => void handleExportSrikandiCsv()}
+            title={tr(
+              'Ekspor daftar arsip ke format CSV standar SRIKANDI (ANRI)',
+              'Export archive register to SRIKANDI (ANRI) standard CSV format'
+            )}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-archives)] hover:text-[var(--la-ink)] disabled:opacity-50"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+            {exportingSrikandi
+              ? tr('Mengekspor...', 'Exporting...')
+              : tr('Ekspor SRIKANDI', 'Export SRIKANDI')}
           </button>
 
           <button
@@ -463,7 +566,9 @@ export function ArchivesPage(): React.JSX.Element {
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)] disabled:opacity-50"
           >
             <FileText className="h-3.5 w-3.5 text-[var(--la-danger)]" />
-            {exportingPdf ? 'Membuat PDF...' : 'Laporan PDF (A4)'}
+            {exportingPdf
+              ? tr('Membuat PDF...', 'Generating PDF...')
+              : tr('Laporan PDF (A4)', 'PDF Report (A4)')}
           </button>
 
           <button
@@ -475,7 +580,7 @@ export function ArchivesPage(): React.JSX.Element {
             className="la-btn-3d inline-flex items-center gap-1.5 rounded-lg bg-[var(--la-archives)] px-3.5 py-2 text-xs font-semibold text-white"
           >
             <Plus className="h-3.5 w-3.5" />
-            Tambah Arsip
+            {tr('Tambah Arsip', 'Add Record')}
           </button>
         </div>
       </div>
@@ -500,13 +605,19 @@ export function ArchivesPage(): React.JSX.Element {
             </div>
             <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
               {searchQuery || statusFilter !== 'all'
-                ? 'Tidak ada berkas arsip yang cocok'
-                : 'Daftar arsip masih kosong'}
+                ? tr('Tidak ada berkas arsip yang cocok', 'No matching archive records')
+                : tr('Daftar arsip masih kosong', 'Archive register is empty')}
             </h3>
             <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
               {searchQuery || statusFilter !== 'all'
-                ? 'Coba ubah filter status atau kata kunci pencarian.'
-                : 'Mulai catat berkas arsip dan biarkan LA Studio menghitung status retensi (JRA) secara otomatis.'}
+                ? tr(
+                    'Coba ubah filter status atau kata kunci pencarian.',
+                    'Try changing the status filter or search keyword.'
+                  )
+                : tr(
+                    'Mulai catat berkas arsip dan biarkan LA Studio menghitung status retensi (JRA) secara otomatis.',
+                    'Start recording archive files and let LA Studio calculate Records Retention Schedule (JRA) status automatically.'
+                  )}
             </p>
             {!searchQuery && statusFilter === 'all' && (
               <button
@@ -518,7 +629,7 @@ export function ArchivesPage(): React.JSX.Element {
                 className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Catat Berkas Pertama
+                {tr('Catat Berkas Pertama', 'Add First Record')}
               </button>
             )}
           </div>
@@ -527,12 +638,16 @@ export function ArchivesPage(): React.JSX.Element {
             <table className="w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
-                  <th className="px-4 py-3">Kode & Berkas</th>
-                  <th className="px-4 py-3">Uraian Informasi Arsip</th>
-                  <th className="px-4 py-3 text-center">Tahun</th>
-                  <th className="px-4 py-3">Lokasi Simpan</th>
-                  <th className="px-4 py-3">Status Retensi (JRA)</th>
-                  <th className="px-4 py-3 text-right">Aksi</th>
+                  <th className="px-4 py-3">{tr('Kode & Berkas', 'Code & File No.')}</th>
+                  <th className="px-4 py-3">
+                    {tr('Uraian Informasi Arsip', 'Record Description')}
+                  </th>
+                  <th className="px-4 py-3 text-center">{tr('Tahun', 'Year')}</th>
+                  <th className="px-4 py-3">{tr('Lokasi Simpan', 'Storage Location')}</th>
+                  <th className="px-4 py-3">
+                    {tr('Status Retensi (JRA)', 'Retention Status (JRA)')}
+                  </th>
+                  <th className="px-4 py-3 text-right">{tr('Aksi', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -554,7 +669,8 @@ export function ArchivesPage(): React.JSX.Element {
                         {item.description}
                       </div>
                       <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                        {item.itemCount} berkas • {item.developmentLevel}
+                        {item.itemCount} {tr('berkas', item.itemCount === 1 ? 'file' : 'files')} •{' '}
+                        {formatDevelopmentLevel(item.developmentLevel, lang)}
                         {item.notes ? ` • ${item.notes}` : ''}
                       </div>
                       {(attachmentsByArchive[item.id]?.length ?? 0) > 0 && (
@@ -564,7 +680,7 @@ export function ArchivesPage(): React.JSX.Element {
                               key={att.id}
                               type="button"
                               onClick={() => void handleOpenAttachment(att.filePath)}
-                              title={`Buka file: ${att.filePath}`}
+                              title={tr(`Buka file: ${att.filePath}`, `Open file: ${att.filePath}`)}
                               className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300"
                             >
                               <Paperclip className="h-2.5 w-2.5 shrink-0" />
@@ -580,14 +696,16 @@ export function ArchivesPage(): React.JSX.Element {
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
                       <div className="font-medium">
                         {[
-                          item.rackLocation ? `Rak ${item.rackLocation}` : '',
-                          item.boxNumber ? `Boks ${item.boxNumber}` : ''
+                          item.rackLocation ? `${tr('Rak', 'Rack')} ${item.rackLocation}` : '',
+                          item.boxNumber ? `${tr('Boks', 'Box')} ${item.boxNumber}` : ''
                         ]
                           .filter(Boolean)
                           .join(' / ') || '—'}
                       </div>
                       {item.folderNumber && (
-                        <div className="text-[11px] text-slate-400">Map {item.folderNumber}</div>
+                        <div className="text-[11px] text-slate-400">
+                          {tr('Map', 'Folder')} {item.folderNumber}
+                        </div>
                       )}
                     </td>
                     <td className="px-4 py-3">
@@ -604,10 +722,10 @@ export function ArchivesPage(): React.JSX.Element {
                               : 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300')
                         )}
                       >
-                        {jra.badgeLabel}
+                        {formatJraBadge(jra, item.finalAction, lang)}
                       </span>
                       <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                        {jra.detailText}
+                        {formatJraDetail(jra, item.finalAction, lang)}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -618,7 +736,7 @@ export function ArchivesPage(): React.JSX.Element {
                             setEditingArchive(item)
                             setModalOpen(true)
                           }}
-                          title="Edit arsip"
+                          title={tr('Edit arsip', 'Edit record')}
                           className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-emerald-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-emerald-400"
                         >
                           <Pencil className="h-3.5 w-3.5" />
@@ -626,7 +744,7 @@ export function ArchivesPage(): React.JSX.Element {
                         <button
                           type="button"
                           onClick={() => void handleDelete(item)}
-                          title="Hapus arsip"
+                          title={tr('Hapus arsip', 'Delete record')}
                           className="rounded-md p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -644,8 +762,12 @@ export function ArchivesPage(): React.JSX.Element {
       <ArchiveFormModal
         open={modalOpen}
         editingArchive={editingArchive}
+        initialDraft={ocrDraft}
         nextSequence={archives.length + 1}
-        onClose={() => setModalOpen(false)}
+        onClose={() => {
+          setModalOpen(false)
+          setOcrDraft(null)
+        }}
         onSaved={handleSaved}
       />
 

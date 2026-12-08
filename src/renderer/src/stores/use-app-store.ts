@@ -5,6 +5,7 @@ import {
   type AppSettings,
   type DatabaseInfo,
   type ModuleId,
+  type PendingOcrArchiveDraft,
   type RenamerFileEntry,
   type RouteId,
   type ThemeMode,
@@ -23,6 +24,7 @@ interface AppState {
   workspacesState: WorkspacesState
   activeRoute: RouteId
   pendingRenamerFiles: RenamerFileEntry[]
+  pendingOcrArchiveDraft: PendingOcrArchiveDraft | null
   hydrate: () => Promise<void>
   syncWorkspace: (mode?: 'boot' | 'resume') => Promise<void>
   refreshDbInfo: () => Promise<void>
@@ -35,11 +37,14 @@ interface AppState {
   setRoute: (route: RouteId) => void
   sendFilesToRenamer: (files: RenamerFileEntry[]) => void
   consumePendingRenamerFiles: () => RenamerFileEntry[]
+  sendOcrDraftToArchives: (draft: PendingOcrArchiveDraft) => void
+  consumePendingOcrArchiveDraft: () => PendingOcrArchiveDraft | null
   completeOnboarding: (modules: ModuleId[], profile: UserProfile) => Promise<void>
   updateProfile: (profile: UserProfile) => Promise<void>
   downloadModule: (moduleId: ModuleId) => Promise<{ success: boolean; message: string }>
   uninstallModule: (moduleId: ModuleId) => Promise<{ success: boolean; message: string }>
   toggleModule: (moduleId: ModuleId) => Promise<void>
+  toggleCirculation: () => Promise<void>
   setTheme: (theme: ThemeMode) => Promise<void>
   setLanguage: (language: AppLanguage) => Promise<void>
   toggleSidebar: () => Promise<void>
@@ -83,6 +88,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   activeRoute: 'hub',
   pendingRenamerFiles: [],
+  pendingOcrArchiveDraft: null,
 
   hydrate: async () => {
     await get().syncWorkspace('boot')
@@ -152,6 +158,17 @@ export const useAppStore = create<AppState>((set, get) => ({
     const current = get().pendingRenamerFiles
     if (current.length > 0) {
       set({ pendingRenamerFiles: [] })
+    }
+    return current
+  },
+
+  sendOcrDraftToArchives: (draft) =>
+    set({ pendingOcrArchiveDraft: draft, activeRoute: 'archives-list' }),
+
+  consumePendingOcrArchiveDraft: () => {
+    const current = get().pendingOcrArchiveDraft
+    if (current !== null) {
+      set({ pendingOcrArchiveDraft: null })
     }
     return current
   },
@@ -258,9 +275,14 @@ export const useAppStore = create<AppState>((set, get) => ({
         (moduleId === 'library' &&
           (currentRoute === 'library-catalog' ||
             currentRoute === 'library-labels' ||
-            currentRoute === 'library-stock-opname')) ||
+            currentRoute === 'library-stock-opname' ||
+            currentRoute === 'library-circulation' ||
+            currentRoute === 'library-stats')) ||
         (moduleId === 'archives' &&
-          (currentRoute === 'archives-list' || currentRoute === 'archives-labels'))
+          (currentRoute === 'archives-list' ||
+            currentRoute === 'archives-labels' ||
+            currentRoute === 'archives-loans' ||
+            currentRoute === 'archives-depot'))
 
       set({
         settings: res.data,
@@ -287,14 +309,31 @@ export const useAppStore = create<AppState>((set, get) => ({
           exists &&
           (currentRoute === 'library-catalog' ||
             currentRoute === 'library-labels' ||
-            currentRoute === 'library-stock-opname')) ||
+            currentRoute === 'library-stock-opname' ||
+            currentRoute === 'library-circulation' ||
+            currentRoute === 'library-stats')) ||
         (moduleId === 'archives' &&
           exists &&
-          (currentRoute === 'archives-list' || currentRoute === 'archives-labels'))
+          (currentRoute === 'archives-list' ||
+            currentRoute === 'archives-labels' ||
+            currentRoute === 'archives-loans' ||
+            currentRoute === 'archives-depot'))
 
       set({
         settings: res.data,
         activeRoute: routeDisabled ? 'hub' : currentRoute
+      })
+    }
+  },
+
+  toggleCirculation: async () => {
+    const nextVal = !get().settings.circulationEnabled
+    const res = await window.laStudio.settings.update({ circulationEnabled: nextVal })
+    if (res.success && res.data) {
+      const currentRoute = get().activeRoute
+      set({
+        settings: res.data,
+        activeRoute: !nextVal && currentRoute === 'library-circulation' ? 'hub' : currentRoute
       })
     }
   },

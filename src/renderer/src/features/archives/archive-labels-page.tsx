@@ -4,6 +4,7 @@ import type { ArchiveRecord } from '../../../../shared/types'
 import { IconArchiveBox, IconArchiveFolder } from '../../components/ui/studio-icons'
 import { useAppStore } from '../../stores/use-app-store'
 import { cn } from '../../utils/cn'
+import { useLang } from '../../utils/i18n'
 import { buildQrCodeSvgString } from '../../utils/qr-svg'
 import {
   buildBoxLabelsPdfHtml,
@@ -18,6 +19,7 @@ type LabelTab = 'box' | 'folder'
 
 export function ArchiveLabelsPage(): React.JSX.Element {
   const { settings } = useAppStore()
+  const { lang, tr } = useLang()
   const [activeTab, setActiveTab] = useState<LabelTab>('box')
   const [archives, setArchives] = useState<ArchiveRecord[]>([])
 
@@ -56,7 +58,9 @@ export function ArchiveLabelsPage(): React.JSX.Element {
   const groupedBoxes: PrintableBoxLabel[] = useMemo(() => {
     const map = new Map<string, ArchiveRecord[]>()
     for (const item of archives) {
-      const boxKey = (item.boxNumber || 'TANPA-BOKS').trim().toUpperCase()
+      const boxKey = (item.boxNumber || (lang === 'en' ? 'NO-BOX' : 'TANPA-BOKS'))
+        .trim()
+        .toUpperCase()
       const list = map.get(boxKey) ?? []
       list.push(item)
       map.set(boxKey, list)
@@ -82,7 +86,7 @@ export function ArchiveLabelsPage(): React.JSX.Element {
           ? '—'
           : archiveCodes.length === 1
             ? archiveCodes[0]
-            : `${archiveCodes[archiveCodes.length - 1]} s.d. ${archiveCodes[0]}`
+            : `${archiveCodes[archiveCodes.length - 1]} ${lang === 'en' ? 'to' : 's.d.'} ${archiveCodes[0]}`
 
       const racks = Array.from(new Set(items.map((i) => i.rackLocation.trim()).filter(Boolean)))
       const totalItems = items.reduce((sum, i) => sum + i.itemCount, 0)
@@ -91,7 +95,7 @@ export function ArchiveLabelsPage(): React.JSX.Element {
         id: `auto-box-${boxNo}`,
         boxNumber: boxNo,
         rackLocation: racks.join(', ') || '—',
-        unitName: 'DAFTAR ISI BOKS ARSIP',
+        unitName: lang === 'en' ? 'ARCHIVE BOX CONTENTS' : 'DAFTAR ISI BOKS ARSIP',
         yearRange,
         classificationCodes: codes || '—',
         archiveRange,
@@ -104,7 +108,7 @@ export function ArchiveLabelsPage(): React.JSX.Element {
     }
 
     return result.sort((a, b) => a.boxNumber.localeCompare(b.boxNumber))
-  }, [archives])
+  }, [archives, lang])
 
   const selectedBoxLabels = useMemo(
     () => [...groupedBoxes.filter((b) => selectedBoxIds.includes(b.id)), ...customBoxes],
@@ -122,28 +126,28 @@ export function ArchiveLabelsPage(): React.JSX.Element {
           description: a.description,
           year: a.year,
           location: [
-            a.rackLocation ? `Rak ${a.rackLocation}` : '',
-            a.boxNumber ? `Boks ${a.boxNumber}` : '',
-            a.folderNumber ? `Map ${a.folderNumber}` : ''
+            a.rackLocation ? `${lang === 'en' ? 'Rack' : 'Rak'} ${a.rackLocation}` : '',
+            a.boxNumber ? `${lang === 'en' ? 'Box' : 'Boks'} ${a.boxNumber}` : '',
+            a.folderNumber ? `${lang === 'en' ? 'Folder' : 'Map'} ${a.folderNumber}` : ''
           ]
             .filter(Boolean)
             .join(' / '),
           finalAction: a.finalAction
         })),
-    [archives, selectedFolderIds]
+    [archives, selectedFolderIds, lang]
   )
 
   const handleAddCustomBox = (e: React.FormEvent): void => {
     e.preventDefault()
     if (!customBoxNumber.trim()) {
-      showNotice('error', 'Nomor Boks wajib diisi.')
+      showNotice('error', tr('Nomor Boks wajib diisi.', 'Box Number is required.'))
       return
     }
     const newBox: PrintableBoxLabel = {
       id: `custom-box-${Date.now()}`,
       boxNumber: customBoxNumber.trim().toUpperCase(),
       rackLocation: customRack.trim() || '—',
-      unitName: 'UNIT KEARSIPAN',
+      unitName: tr('UNIT KEARSIPAN', 'RECORDS UNIT'),
       yearRange: customYearRange.trim() || String(new Date().getFullYear()),
       classificationCodes: customClassCode.trim() || '—',
       archiveRange: 'Manual',
@@ -153,20 +157,37 @@ export function ArchiveLabelsPage(): React.JSX.Element {
     setCustomBoxes((prev) => [...prev, newBox])
     setCustomBoxNumber('')
     setCustomNote('')
-    showNotice('success', `Label Boks ${newBox.boxNumber} ditambahkan ke antrean cetak.`)
+    showNotice(
+      'success',
+      tr(
+        `Label Boks ${newBox.boxNumber} ditambahkan ke antrean cetak.`,
+        `Box Label ${newBox.boxNumber} added to print queue.`
+      )
+    )
   }
 
   const handleExportBoxPdf = async (): Promise<void> => {
     if (selectedBoxLabels.length === 0) {
-      showNotice('error', 'Pilih minimal 1 boks atau buat label boks kustom terlebih dahulu.')
+      showNotice(
+        'error',
+        tr(
+          'Pilih minimal 1 boks atau buat label boks kustom terlebih dahulu.',
+          'Select at least 1 box or create a custom box label first.'
+        )
+      )
       return
     }
     setExporting(true)
-    const html = buildBoxLabelsPdfHtml(selectedBoxLabels, settings.institutionName, includeQrCode)
+    const html = buildBoxLabelsPdfHtml(
+      selectedBoxLabels,
+      settings.institutionName,
+      includeQrCode,
+      settings.language
+    )
     const dateStamp = new Date().toISOString().slice(0, 10)
     const res = await window.laStudio.system.exportPdf({
       html,
-      defaultFileName: `la-studio-label-boks-${dateStamp}.pdf`,
+      defaultFileName: `la-studio-${tr('label-boks', 'box-labels')}-${dateStamp}.pdf`,
       landscape: false
     })
     setExporting(false)
@@ -176,19 +197,26 @@ export function ArchiveLabelsPage(): React.JSX.Element {
 
   const handleExportFolderPdf = async (): Promise<void> => {
     if (selectedFolderLabels.length === 0) {
-      showNotice('error', 'Pilih minimal 1 berkas arsip untuk dicetak label mapnya.')
+      showNotice(
+        'error',
+        tr(
+          'Pilih minimal 1 berkas arsip untuk dicetak label mapnya.',
+          'Select at least 1 archive record to print folder labels.'
+        )
+      )
       return
     }
     setExporting(true)
     const html = buildFolderLabelsPdfHtml(
       selectedFolderLabels,
       settings.institutionName,
-      includeQrCode
+      includeQrCode,
+      settings.language
     )
     const dateStamp = new Date().toISOString().slice(0, 10)
     const res = await window.laStudio.system.exportPdf({
       html,
-      defaultFileName: `la-studio-label-map-${dateStamp}.pdf`,
+      defaultFileName: `la-studio-${tr('label-map', 'folder-labels')}-${dateStamp}.pdf`,
       landscape: false
     })
     setExporting(false)
@@ -225,7 +253,7 @@ export function ArchiveLabelsPage(): React.JSX.Element {
             )}
           >
             <IconArchiveBox className="h-4 w-4" />
-            Label Boks Arsip (Kardus)
+            {tr('Label Boks Arsip (Kardus)', 'Box Label (Archive Box)')}
           </button>
           <button
             type="button"
@@ -238,7 +266,7 @@ export function ArchiveLabelsPage(): React.JSX.Element {
             )}
           >
             <IconArchiveFolder className="h-4 w-4" />
-            Label Map / Folder Arsip
+            {tr('Label Map / Folder Arsip', 'Folder Label')}
           </button>
         </div>
 
@@ -250,7 +278,7 @@ export function ArchiveLabelsPage(): React.JSX.Element {
             className="h-3.5 w-3.5 rounded accent-emerald-600"
           />
           <QrCode className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-          <span>Sertakan QR Code (Offline SVG)</span>
+          <span>{tr('Sertakan QR Code (Offline SVG)', 'Include QR Code (Offline SVG)')}</span>
         </label>
       </div>
 
@@ -263,10 +291,14 @@ export function ArchiveLabelsPage(): React.JSX.Element {
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    Boks dari Daftar Arsip ({groupedBoxes.length})
+                    {tr('Boks dari Daftar Arsip', 'Boxes from Archive Register')} (
+                    {groupedBoxes.length})
                   </h2>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Otomatis dikelompokkan berdasarkan Nomor Boks.
+                    {tr(
+                      'Otomatis dikelompokkan berdasarkan Nomor Boks.',
+                      'Automatically grouped by Box Number.'
+                    )}
                   </p>
                 </div>
                 {groupedBoxes.length > 0 && (
@@ -279,15 +311,19 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                     }
                     className="text-xs font-medium text-emerald-600 hover:underline dark:text-emerald-400"
                   >
-                    {selectedBoxIds.length === groupedBoxes.length ? 'Batal Semua' : 'Pilih Semua'}
+                    {selectedBoxIds.length === groupedBoxes.length
+                      ? tr('Batal Semua', 'Deselect All')
+                      : tr('Pilih Semua', 'Select All')}
                   </button>
                 )}
               </div>
 
               {groupedBoxes.length === 0 ? (
                 <p className="mt-3 rounded-lg bg-slate-50 p-4 text-center text-xs text-slate-500 dark:bg-slate-950 dark:text-slate-400">
-                  Belum ada data boks di Daftar Arsip. Kamu tetap bisa membuat label boks cepat di
-                  formulir bawah ini.
+                  {tr(
+                    'Belum ada data boks di Daftar Arsip. Kamu tetap bisa membuat label boks cepat di formulir bawah ini.',
+                    'No boxes found in the Archive Register yet. You can still create quick box labels using the form below.'
+                  )}
                 </p>
               ) : (
                 <div className="mt-3 max-h-56 space-y-1.5 overflow-y-auto pr-1">
@@ -318,12 +354,15 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
                             <span className="font-mono font-bold text-slate-900 dark:text-white">
-                              Boks {box.boxNumber}
+                              {tr('Boks', 'Box')} {box.boxNumber}
                             </span>
-                            <span className="text-[11px] text-slate-400">• Rak {box.rackLocation}</span>
+                            <span className="text-[11px] text-slate-400">
+                              • {tr('Rak', 'Rack')} {box.rackLocation}
+                            </span>
                           </div>
                           <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                            {box.yearRange} • {box.classificationCodes} ({box.itemCount} berkas)
+                            {box.yearRange} • {box.classificationCodes} ({box.itemCount}{' '}
+                            {tr('berkas', box.itemCount === 1 ? 'file' : 'files')})
                           </div>
                         </div>
                       </label>
@@ -339,42 +378,45 @@ export function ArchiveLabelsPage(): React.JSX.Element {
               className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
             >
               <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
-                Buat Label Boks Cepat (Manual)
+                {tr('Buat Label Boks Cepat (Manual)', 'Quick Box Label (Manual)')}
               </h3>
               <div className="mt-3 grid grid-cols-2 gap-2.5">
                 <input
                   type="text"
                   value={customBoxNumber}
                   onChange={(e) => setCustomBoxNumber(e.target.value)}
-                  placeholder="No. Boks (mis. B-05)"
+                  placeholder={tr('No. Boks (mis. B-05)', 'Box No. (e.g. B-05)')}
                   className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
                 <input
                   type="text"
                   value={customRack}
                   onChange={(e) => setCustomRack(e.target.value)}
-                  placeholder="Rak (mis. R-02)"
+                  placeholder={tr('Rak (mis. R-02)', 'Rack (e.g. R-02)')}
                   className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
                 <input
                   type="text"
                   value={customYearRange}
                   onChange={(e) => setCustomYearRange(e.target.value)}
-                  placeholder="Kurun Waktu (2023-2025)"
+                  placeholder={tr('Kurun Waktu (2023-2025)', 'Time Span (2023-2025)')}
                   className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
                 <input
                   type="text"
                   value={customClassCode}
                   onChange={(e) => setCustomClassCode(e.target.value)}
-                  placeholder="Kode (KU / TU)"
+                  placeholder={tr('Kode (KU / TU)', 'Code (KU / TU)')}
                   className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
                 <input
                   type="text"
                   value={customNote}
                   onChange={(e) => setCustomNote(e.target.value)}
-                  placeholder="Ringkasan isi boks (opsional)"
+                  placeholder={tr(
+                    'Ringkasan isi boks (opsional)',
+                    'Box contents summary (optional)'
+                  )}
                   className="col-span-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
@@ -383,7 +425,7 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                 className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Tambahkan ke Antrean Cetak
+                {tr('Tambahkan ke Antrean Cetak', 'Add to Print Queue')}
               </button>
             </form>
           </div>
@@ -393,10 +435,13 @@ export function ArchiveLabelsPage(): React.JSX.Element {
             <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
               <div>
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Preview Label Boks ({selectedBoxLabels.length})
+                  {tr('Preview Label Boks', 'Box Label Preview')} ({selectedBoxLabels.length})
                 </h2>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Format siap tempel pada sisi depan kardus boks arsip (A4 Portrait).
+                  {tr(
+                    'Format siap tempel pada sisi depan kardus boks arsip (A4 Portrait).',
+                    'Ready-to-paste front label format for archive boxes (A4 Portrait).'
+                  )}
                 </p>
               </div>
               <button
@@ -406,7 +451,9 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                 className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
               >
                 <Printer className="h-3.5 w-3.5" />
-                {exporting ? 'Membuat PDF...' : 'Simpan PDF Label Boks'}
+                {exporting
+                  ? tr('Membuat PDF...', 'Generating PDF...')
+                  : tr('Simpan PDF Label Boks', 'Save Box Labels PDF')}
               </button>
             </div>
 
@@ -415,7 +462,7 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                 <div className="flex h-64 flex-col items-center justify-center text-center">
                   <IconArchiveBox className="h-9 w-9 text-[var(--la-ink-muted)]" />
                   <p className="mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-                    Belum ada label boks yang dipilih
+                    {tr('Belum ada label boks yang dipilih', 'No box labels selected yet')}
                   </p>
                 </div>
               ) : (
@@ -430,7 +477,7 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                         onClick={() =>
                           setCustomBoxes((prev) => prev.filter((item) => item.id !== box.id))
                         }
-                        title="Hapus dari antrean"
+                        title={tr('Hapus dari antrean', 'Remove from queue')}
                         className="absolute top-2 right-2 rounded bg-white/20 p-1 text-white hover:bg-rose-500"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -438,7 +485,7 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                     )}
                     <div className="flex items-center justify-between bg-slate-900 px-3.5 py-2 text-white">
                       <span className="text-xs font-bold tracking-wide uppercase">
-                        {settings.institutionName || 'UNIT KEARSIPAN'}
+                        {settings.institutionName || tr('UNIT KEARSIPAN', 'RECORDS UNIT')}
                       </span>
                       <span className="pr-6 text-[10px] font-semibold uppercase opacity-80">
                         {box.unitName}
@@ -447,29 +494,37 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                     <div className="flex">
                       <div className="flex w-1/3 flex-col items-center justify-center border-r-2 border-slate-900 bg-slate-50 p-3 text-center">
                         <span className="text-[9px] font-bold tracking-wider text-slate-500 uppercase">
-                          Nomor Boks
+                          {tr('Nomor Boks', 'Box Number')}
                         </span>
                         <span className="my-1 font-mono text-2xl font-black">{box.boxNumber}</span>
                         <span className="rounded border border-slate-400 bg-white px-2 py-0.5 text-[10px] font-bold">
-                          RAK: {box.rackLocation}
+                          {tr('RAK', 'RACK')}: {box.rackLocation}
                         </span>
                       </div>
                       <div className="flex-1 space-y-1.5 p-3 text-xs">
                         <div className="flex justify-between border-b border-dashed border-slate-200 pb-1">
-                          <span className="text-slate-500">Kurun Waktu</span>
+                          <span className="text-slate-500">{tr('Kurun Waktu', 'Time Span')}</span>
                           <span className="font-bold">{box.yearRange}</span>
                         </div>
                         <div className="flex justify-between border-b border-dashed border-slate-200 pb-1">
-                          <span className="text-slate-500">Kode Klasifikasi</span>
+                          <span className="text-slate-500">
+                            {tr('Kode Klasifikasi', 'Classification Code')}
+                          </span>
                           <span className="font-mono font-bold">{box.classificationCodes}</span>
                         </div>
                         <div className="flex justify-between border-b border-dashed border-slate-200 pb-1">
-                          <span className="text-slate-500">Nomor Berkas</span>
+                          <span className="text-slate-500">
+                            {tr('Nomor Berkas', 'File Number')}
+                          </span>
                           <span className="font-mono font-bold">{box.archiveRange}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-slate-500">Jumlah Isi</span>
-                          <span className="font-bold">{box.itemCount} berkas</span>
+                          <span className="text-slate-500">
+                            {tr('Jumlah Isi', 'Total Contents')}
+                          </span>
+                          <span className="font-bold">
+                            {box.itemCount} {tr('berkas', box.itemCount === 1 ? 'file' : 'files')}
+                          </span>
                         </div>
                         {box.summaryNote && (
                           <div className="rounded bg-slate-100 px-2 py-1 text-[10px] text-slate-600">
@@ -481,7 +536,7 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                         <div className="flex w-24 shrink-0 flex-col items-center justify-center border-l border-dashed border-slate-300 bg-white p-2">
                           <div
                             dangerouslySetInnerHTML={{
-                              __html: buildQrCodeSvgString(buildBoxQrPayload(box), 70)
+                              __html: buildQrCodeSvgString(buildBoxQrPayload(box, lang), 70)
                             }}
                           />
                           <span className="mt-1 text-[8px] font-bold tracking-wider text-slate-500">
@@ -505,10 +560,14 @@ export function ArchiveLabelsPage(): React.JSX.Element {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Pilih Berkas untuk Label Map ({archives.length})
+                  {tr('Pilih Berkas untuk Label Map', 'Select Records for Folder Labels')} (
+                  {archives.length})
                 </h2>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Centang berkas yang ingin dibuatkan stiker map/folder.
+                  {tr(
+                    'Centang berkas yang ingin dibuatkan stiker map/folder.',
+                    'Check the records you want to generate folder labels for.'
+                  )}
                 </p>
               </div>
               {archives.length > 0 && (
@@ -521,15 +580,19 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                   }
                   className="text-xs font-medium text-emerald-600 hover:underline dark:text-emerald-400"
                 >
-                  {selectedFolderIds.length === archives.length ? 'Batal Semua' : 'Pilih Semua'}
+                  {selectedFolderIds.length === archives.length
+                    ? tr('Batal Semua', 'Deselect All')
+                    : tr('Pilih Semua', 'Select All')}
                 </button>
               )}
             </div>
 
             {archives.length === 0 ? (
               <p className="mt-4 rounded-lg bg-slate-50 p-4 text-center text-xs text-slate-500 dark:bg-slate-950 dark:text-slate-400">
-                Belum ada berkas di Daftar Arsip. Silakan tambahkan berkas terlebih dahulu di menu
-                Daftar Arsip & JRA.
+                {tr(
+                  'Belum ada berkas di Daftar Arsip. Silakan tambahkan berkas terlebih dahulu di menu Daftar Arsip & JRA.',
+                  'No records in the Archive Register yet. Please add records first in the Archives & JRA menu.'
+                )}
               </p>
             ) : (
               <div className="mt-3 max-h-96 space-y-1.5 overflow-y-auto pr-1">
@@ -576,10 +639,14 @@ export function ArchiveLabelsPage(): React.JSX.Element {
             <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
               <div>
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Preview Label Map / Folder ({selectedFolderLabels.length})
+                  {tr('Preview Label Map / Folder', 'Folder Label Preview')} (
+                  {selectedFolderLabels.length})
                 </h2>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Tata letak 2 kolom siap potong & tempel pada map gantung / ordner.
+                  {tr(
+                    'Tata letak 2 kolom siap potong & tempel pada map gantung / ordner.',
+                    '2-column cut-and-paste layout for hanging folders and binders.'
+                  )}
                 </p>
               </div>
               <button
@@ -589,7 +656,9 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                 className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
               >
                 <Printer className="h-3.5 w-3.5" />
-                {exporting ? 'Membuat PDF...' : 'Simpan PDF Label Map'}
+                {exporting
+                  ? tr('Membuat PDF...', 'Generating PDF...')
+                  : tr('Simpan PDF Label Map', 'Save Folder Labels PDF')}
               </button>
             </div>
 
@@ -598,7 +667,10 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                 <div className="flex h-64 flex-col items-center justify-center text-center">
                   <IconArchiveFolder className="h-9 w-9 text-[var(--la-ink-muted)]" />
                   <p className="mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-                    Centang berkas arsip di sebelah kiri untuk melihat preview label map.
+                    {tr(
+                      'Centang berkas arsip di sebelah kiri untuk melihat preview label map.',
+                      'Check archive records on the left to preview folder labels.'
+                    )}
                   </p>
                 </div>
               ) : (
@@ -611,7 +683,7 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                       <div className="flex min-w-0 flex-1 flex-col justify-between">
                         <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-1">
                           <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
-                            {folder.classificationCode || 'UMUM'}
+                            {folder.classificationCode || tr('UMUM', 'GENERAL')}
                           </span>
                           <span className="flex-1 truncate font-mono text-[10px] font-semibold text-slate-600">
                             {folder.archiveCode}
@@ -623,7 +695,7 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                         </div>
                         <div className="flex justify-between border-t border-dotted border-slate-300 pt-1 text-[9px] text-slate-500">
                           <span className="truncate">
-                            {settings.institutionName || 'UNIT KEARSIPAN'}
+                            {settings.institutionName || tr('UNIT KEARSIPAN', 'RECORDS UNIT')}
                           </span>
                           <span className="shrink-0">{folder.location || '—'}</span>
                         </div>
@@ -632,7 +704,7 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                         <div className="shrink-0 border-l border-dashed border-slate-300 pl-2">
                           <div
                             dangerouslySetInnerHTML={{
-                              __html: buildQrCodeSvgString(buildFolderQrPayload(folder), 52)
+                              __html: buildQrCodeSvgString(buildFolderQrPayload(folder, lang), 52)
                             }}
                           />
                         </div>

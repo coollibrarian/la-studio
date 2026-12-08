@@ -18,10 +18,15 @@ interface Dictionary {
     catalog: string
     bookLabels: string
     stockOpname: string
+    circulation: string
+    libraryStats: string
     archivesList: string
     archiveLabels: string
+    archiveLoans: string
+    depotMap: string
     renamer: string
     pdfToolkit: string
+    teamSync: string
     profile: string
     modules: string
     settings: string
@@ -29,6 +34,26 @@ interface Dictionary {
     darkMode: string
     collapseSidebar: string
     expandSidebar: string
+    newWorkspaceBtn: string
+    selectWorkspaceAria: string
+    quickSearchBtn: string
+    quickSearchShortcut: string
+  }
+  commandPalette: {
+    placeholder: string
+    emptyTitle: string
+    emptyHint: string
+    sectionNavigation: string
+    sectionBooks: string
+    sectionArchives: string
+    sectionWorkspaces: string
+    sectionActions: string
+    activeWorkspaceBadge: string
+    switchThemeAction: string
+    switchLanguageAction: string
+    footerNavigate: string
+    footerOpen: string
+    footerClose: string
   }
   routes: Record<RouteId, RouteCopy>
   settings: {
@@ -100,17 +125,42 @@ const DICTIONARIES: Record<AppLanguage, Dictionary> = {
       catalog: 'Katalog Cepat',
       bookLabels: 'Label & Barcode',
       stockOpname: 'Stock Opname',
+      circulation: 'Sirkulasi & Anggota',
+      libraryStats: 'Statistik Akreditasi',
       archivesList: 'Daftar Arsip & JRA',
       archiveLabels: 'Label Boks & Map',
+      archiveLoans: 'Bon Pinjam Arsip',
+      depotMap: 'Peta Rak & Boks',
       renamer: 'Batch File Renamer',
       pdfToolkit: 'PDF Toolkit Offline',
+      teamSync: 'Sinkronisasi Tim & Audit',
       profile: 'Profil',
       modules: 'Kelola Modul',
       settings: 'Pengaturan',
       lightMode: 'Mode Terang',
       darkMode: 'Mode Gelap',
       collapseSidebar: 'Lipat sidebar',
-      expandSidebar: 'Buka sidebar'
+      expandSidebar: 'Buka sidebar',
+      newWorkspaceBtn: '+ Baru',
+      selectWorkspaceAria: 'Pilih Workspace Aktif',
+      quickSearchBtn: 'Cari cepat...',
+      quickSearchShortcut: 'Ctrl+K'
+    },
+    commandPalette: {
+      placeholder: 'Cari buku, arsip, boks, workspace, atau lompat ke menu...',
+      emptyTitle: 'Tidak ada hasil ditemukan',
+      emptyHint: 'Coba kata kunci lain seperti judul buku, ISBN, kode arsip, nomor boks, atau nama alat.',
+      sectionNavigation: 'Navigasi & Alat',
+      sectionBooks: 'Katalog Buku',
+      sectionArchives: 'Daftar Arsip',
+      sectionWorkspaces: 'Workspace',
+      sectionActions: 'Aksi Cepat',
+      activeWorkspaceBadge: 'Aktif',
+      switchThemeAction: 'Ganti Tema (Terang / Gelap)',
+      switchLanguageAction: 'Ganti Bahasa (Indonesia ↔ English)',
+      footerNavigate: 'Navigasi',
+      footerOpen: 'Buka',
+      footerClose: 'Tutup'
     },
     routes: {
       hub: {
@@ -129,6 +179,14 @@ const DICTIONARIES: Record<AppLanguage, Dictionary> = {
         title: 'Stock Opname (Inventarisasi Koleksi)',
         subtitle: 'Scan barcode buku di rak, cocokkan dengan katalog lokal, dan buat Berita Acara'
       },
+      'library-circulation': {
+        title: 'Sirkulasi Ringan & Kartu Anggota',
+        subtitle: 'Catat peminjaman/pengembalian buku, hitung keterlambatan, dan cetak kartu anggota'
+      },
+      'library-stats': {
+        title: 'Statistik Koleksi & Akreditasi DDC',
+        subtitle: 'Analisis sebaran koleksi per kelas DDC (000–900) dan laporan borang akreditasi'
+      },
       'archives-list': {
         title: 'Daftar Arsip & Kalkulator JRA',
         subtitle: 'Pemberkasan arsip instansi & organisasi dengan penghitungan jadwal retensi otomatis'
@@ -137,13 +195,25 @@ const DICTIONARIES: Record<AppLanguage, Dictionary> = {
         title: 'Cetak Label Boks & Map Arsip',
         subtitle: 'Susun label standar siap tempel untuk kardus boks dan map arsip'
       },
+      'archives-loans': {
+        title: 'Bon Pinjam Arsip Fisik (Out-Card)',
+        subtitle: 'Kontrol keluar-masuk berkas fisik, jatuh tempo pengembalian, dan cetak Out-Card PDF'
+      },
+      'archives-depot': {
+        title: 'Peta Rak & Kapasitas Boks (Depot Map)',
+        subtitle: 'Visualisasi lokasi fisik rak, lemari, kapasitas boks, dan daftar isi berkas'
+      },
       renamer: {
         title: 'Batch File Renamer',
         subtitle: 'Ubah nama ratusan file scan dokumen atau e-book dengan pola kustom aman'
       },
       'pdf-toolkit': {
         title: 'PDF Toolkit Offline',
-        subtitle: 'Gabung, pisah, konversi gambar ke PDF (A4/F4), dan kompresi ringan 100% lokal'
+        subtitle: 'Gabung, pisah, gambar ke PDF, kompresi, watermark, nomor halaman & rotasi 100% lokal'
+      },
+      'team-sync': {
+        title: 'Sinkronisasi Tim & Audit Log',
+        subtitle: 'Ekspor/gabung paket .lastudio-sync, sinkronisasi Folder Bersama / LAN, dan riwayat aktivitas'
       },
       profile: {
         title: 'Profil Pengguna & Instansi',
@@ -227,17 +297,42 @@ const DICTIONARIES: Record<AppLanguage, Dictionary> = {
       catalog: 'Quick Catalog',
       bookLabels: 'Labels & Barcodes',
       stockOpname: 'Stock Opname',
+      circulation: 'Circulation & Members',
+      libraryStats: 'Accreditation Stats',
       archivesList: 'Archives & JRA',
       archiveLabels: 'Box & Folder Labels',
+      archiveLoans: 'Archive Out-Cards',
+      depotMap: 'Depot Rack Map',
       renamer: 'Batch File Renamer',
       pdfToolkit: 'Offline PDF Toolkit',
+      teamSync: 'Team Sync & Audit',
       profile: 'Profile',
       modules: 'Manage Modules',
       settings: 'Settings',
       lightMode: 'Light Mode',
       darkMode: 'Dark Mode',
       collapseSidebar: 'Collapse sidebar',
-      expandSidebar: 'Expand sidebar'
+      expandSidebar: 'Expand sidebar',
+      newWorkspaceBtn: '+ New',
+      selectWorkspaceAria: 'Select Active Workspace',
+      quickSearchBtn: 'Quick search...',
+      quickSearchShortcut: 'Ctrl+K'
+    },
+    commandPalette: {
+      placeholder: 'Search books, archives, boxes, workspaces, or jump to a tool...',
+      emptyTitle: 'No matching results',
+      emptyHint: 'Try another keyword such as book title, ISBN, archive code, box number, or tool name.',
+      sectionNavigation: 'Navigation & Tools',
+      sectionBooks: 'Book Catalog',
+      sectionArchives: 'Archive Register',
+      sectionWorkspaces: 'Workspaces',
+      sectionActions: 'Quick Actions',
+      activeWorkspaceBadge: 'Active',
+      switchThemeAction: 'Toggle Theme (Light / Dark)',
+      switchLanguageAction: 'Switch Language (English ↔ Bahasa Indonesia)',
+      footerNavigate: 'Navigate',
+      footerOpen: 'Open',
+      footerClose: 'Close'
     },
     routes: {
       hub: {
@@ -256,6 +351,14 @@ const DICTIONARIES: Record<AppLanguage, Dictionary> = {
         title: 'Stock Opname (Collection Inventory)',
         subtitle: 'Scan shelf barcodes against your local catalog and export inventory reports'
       },
+      'library-circulation': {
+        title: 'Light Circulation & Member Cards',
+        subtitle: 'Track book loans/returns, automatic overdue fines, and printable member ID cards'
+      },
+      'library-stats': {
+        title: 'Collection Statistics & DDC Accreditation',
+        subtitle: 'Analyze DDC (000–900) collection balance and export accreditation summary reports'
+      },
       'archives-list': {
         title: 'Archive Register & JRA Calculator',
         subtitle: 'Manage institutional archive records with automatic retention schedule status'
@@ -264,13 +367,25 @@ const DICTIONARIES: Record<AppLanguage, Dictionary> = {
         title: 'Box & Folder Label Printer',
         subtitle: 'Generate printable standard labels for archive boxes and hanging folders'
       },
+      'archives-loans': {
+        title: 'Physical Archive Loans (Out-Card)',
+        subtitle: 'Track physical file checkouts, due dates, returns, and printable Out-Card PDFs'
+      },
+      'archives-depot': {
+        title: 'Rack & Box Capacity Map (Depot Map)',
+        subtitle: 'Visualize physical shelf locations, box capacity, and quick box contents inspection'
+      },
       renamer: {
         title: 'Batch File Renamer',
         subtitle: 'Bulk rename scanned documents or e-books with custom patterns and safe undo'
       },
       'pdf-toolkit': {
         title: 'Offline PDF Toolkit',
-        subtitle: 'Merge, split, convert scans to PDF (A4/F4), and optimize locally with zero upload'
+        subtitle: 'Merge, split, images-to-PDF, optimize, watermark, page numbers & rotate 100% locally'
+      },
+      'team-sync': {
+        title: 'Team Sync & Audit Log',
+        subtitle: 'Export/merge .lastudio-sync packages, Shared Folder / LAN sync, and activity audit logs'
       },
       profile: {
         title: 'User & Institution Profile',
@@ -344,7 +459,26 @@ const DICTIONARIES: Record<AppLanguage, Dictionary> = {
   }
 }
 
+export function getDictionary(language: AppLanguage): Dictionary {
+  return DICTIONARIES[language] ?? DICTIONARIES.id
+}
+
+export function pickLang(language: AppLanguage, id: string, en: string): string {
+  return language === 'en' ? en : id
+}
+
 export function useI18n(): Dictionary {
   const language = useAppStore((s) => s.settings.language)
   return DICTIONARIES[language] ?? DICTIONARIES.id
+}
+
+export function useLang(): {
+  lang: AppLanguage
+  isEn: boolean
+  tr: (id: string, en: string) => string
+} {
+  const lang = useAppStore((s) => s.settings.language)
+  const isEn = lang === 'en'
+  const tr = (id: string, en: string): string => (isEn ? en : id)
+  return { lang, isEn, tr }
 }

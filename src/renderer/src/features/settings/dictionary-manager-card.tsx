@@ -15,12 +15,14 @@ import type {
   JraDictionaryEntry
 } from '../../../../shared/types'
 import { cn } from '../../utils/cn'
+import { useLang } from '../../utils/i18n'
 
 type DictTab = 'jra' | 'ddc'
 
 const FINAL_ACTIONS: ArchiveFinalAction[] = ['Musnah', 'Permanen', 'Dinilai Kembali']
 
 export function DictionaryManagerCard(): React.JSX.Element {
+  const { tr } = useLang()
   const [tab, setTab] = useState<DictTab>('jra')
   const [ddcItems, setDdcItems] = useState<DdcDictionaryEntry[]>([])
   const [jraItems, setJraItems] = useState<JraDictionaryEntry[]>([])
@@ -79,10 +81,22 @@ export function DictionaryManagerCard(): React.JSX.Element {
     )
   }, [ddcItems, search])
 
+  const formatFinalAction = (action: ArchiveFinalAction): string => {
+    if (action === 'Permanen') return tr('Permanen', 'Permanent')
+    if (action === 'Dinilai Kembali') return tr('Dinilai Kembali', 'Re-evaluate')
+    return tr('Musnah', 'Dispose')
+  }
+
   const handleAddJra = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
     if (!jraCode.trim() || !jraSeries.trim()) {
-      showNotice('error', 'Kode klasifikasi dan nama seri arsip wajib diisi.')
+      showNotice(
+        'error',
+        tr(
+          'Kode klasifikasi dan nama seri arsip wajib diisi.',
+          'Classification code and archive series name are required.'
+        )
+      )
       return
     }
     const res = await window.laStudio.dictionary.upsertJra({
@@ -106,7 +120,10 @@ export function DictionaryManagerCard(): React.JSX.Element {
   const handleAddDdc = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
     if (!ddcCode.trim() || !ddcLabel.trim()) {
-      showNotice('error', 'Kode DDC dan nama kelas wajib diisi.')
+      showNotice(
+        'error',
+        tr('Kode DDC dan nama kelas wajib diisi.', 'DDC code and class name are required.')
+      )
       return
     }
     const res = await window.laStudio.dictionary.upsertDdc({
@@ -166,9 +183,15 @@ export function DictionaryManagerCard(): React.JSX.Element {
   }
 
   const handleClearAll = async (): Promise<void> => {
-    const label = tab === 'jra' ? 'Kamus JRA kustom' : 'Kamus DDC kustom'
+    const label =
+      tab === 'jra'
+        ? tr('Kamus JRA kustom', 'custom JRA Dictionary')
+        : tr('Kamus DDC kustom', 'custom DDC Dictionary')
     const confirmed = window.confirm(
-      `Hapus semua entri ${label}? Kamus bawaan LA Studio tetap tersedia.`
+      tr(
+        `Hapus semua entri ${label}? Kamus bawaan LA Studio tetap tersedia.`,
+        `Delete all ${label} entries? Built-in LA Studio dictionaries will remain available.`
+      )
     )
     if (!confirmed) return
 
@@ -192,11 +215,16 @@ export function DictionaryManagerCard(): React.JSX.Element {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-[var(--la-ink)]">
-            Kamus Kode Klasifikasi JRA & DDC Kustom
+            {tr(
+              'Kamus Kode Klasifikasi JRA & DDC Kustom',
+              'Custom JRA & DDC Classification Dictionaries'
+            )}
           </h2>
           <p className="mt-1 text-xs text-[var(--la-ink-muted)]">
-            Impor CSV kamus instansi atau tambah manual agar form input arsip & buku otomatis
-            menampilkan saran autocomplete.
+            {tr(
+              'Impor CSV kamus instansi atau tambah manual agar form input arsip & buku otomatis menampilkan saran autocomplete.',
+              'Import your institution CSV dictionary or add entries manually so archive & book forms automatically suggest completions.'
+            )}
           </p>
         </div>
 
@@ -215,7 +243,7 @@ export function DictionaryManagerCard(): React.JSX.Element {
             )}
           >
             <FolderArchive className="h-3.5 w-3.5 text-[var(--la-archives)]" />
-            Kamus JRA ({jraItems.length})
+            {tr('Kamus JRA', 'JRA Dictionary')} ({jraItems.length})
           </button>
           <button
             type="button"
@@ -231,7 +259,7 @@ export function DictionaryManagerCard(): React.JSX.Element {
             )}
           >
             <BookMarked className="h-3.5 w-3.5 text-[var(--la-library)]" />
-            Kamus DDC ({ddcItems.length})
+            {tr('Kamus DDC', 'DDC Dictionary')} ({ddcItems.length})
           </button>
         </div>
       </div>
@@ -259,7 +287,9 @@ export function DictionaryManagerCard(): React.JSX.Element {
             className="la-btn-3d inline-flex items-center gap-1.5 rounded-lg bg-[var(--la-ink)] px-3 py-1.5 text-xs font-semibold text-[var(--la-surface)]"
           >
             <Upload className="h-3.5 w-3.5" />
-            Impor CSV {tab === 'jra' ? 'Kamus JRA' : 'Kamus DDC'}
+            {tab === 'jra'
+              ? tr('Impor CSV Kamus JRA', 'Import JRA Dictionary CSV')
+              : tr('Impor CSV Kamus DDC', 'Import DDC Dictionary CSV')}
           </button>
           <button
             type="button"
@@ -267,7 +297,7 @@ export function DictionaryManagerCard(): React.JSX.Element {
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--la-ink-secondary)] hover:text-[var(--la-ink)]"
           >
             <Download className="h-3.5 w-3.5" />
-            Template CSV
+            {tr('Template CSV', 'CSV Template')}
           </button>
         </div>
 
@@ -278,7 +308,7 @@ export function DictionaryManagerCard(): React.JSX.Element {
             className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            Hapus Semua Kustom
+            {tr('Hapus Semua Kustom', 'Clear All Custom')}
           </button>
         )}
       </div>
@@ -294,14 +324,17 @@ export function DictionaryManagerCard(): React.JSX.Element {
               type="text"
               value={jraCode}
               onChange={(e) => setJraCode(e.target.value)}
-              placeholder="Kode (KU.01)"
+              placeholder={tr('Kode (KU.01)', 'Code (KU.01)')}
               className="la-input rounded-lg bg-[var(--la-surface)] px-2.5 py-1.5 font-mono text-xs sm:col-span-2"
             />
             <input
               type="text"
               value={jraSeries}
               onChange={(e) => setJraSeries(e.target.value)}
-              placeholder="Nama seri arsip (mis. Anggaran Tahunan)"
+              placeholder={tr(
+                'Nama seri arsip (mis. Anggaran Tahunan)',
+                'Archive series name (e.g. Annual Budget)'
+              )}
               className="la-input rounded-lg bg-[var(--la-surface)] px-2.5 py-1.5 text-xs sm:col-span-4"
             />
             <input
@@ -310,8 +343,8 @@ export function DictionaryManagerCard(): React.JSX.Element {
               max={50}
               value={jraActive}
               onChange={(e) => setJraActive(Math.max(0, Number(e.target.value) || 0))}
-              title="Retensi Aktif (Tahun)"
-              placeholder="Aktif"
+              title={tr('Retensi Aktif (Tahun)', 'Active Retention (Years)')}
+              placeholder={tr('Aktif', 'Active')}
               className="la-input rounded-lg bg-[var(--la-surface)] px-2 py-1.5 text-xs sm:col-span-1"
             />
             <input
@@ -320,8 +353,8 @@ export function DictionaryManagerCard(): React.JSX.Element {
               max={50}
               value={jraInactive}
               onChange={(e) => setJraInactive(Math.max(0, Number(e.target.value) || 0))}
-              title="Retensi Inaktif (Tahun)"
-              placeholder="Inaktif"
+              title={tr('Retensi Inaktif (Tahun)', 'Inactive Retention (Years)')}
+              placeholder={tr('Inaktif', 'Inactive')}
               className="la-input rounded-lg bg-[var(--la-surface)] px-2 py-1.5 text-xs sm:col-span-1"
             />
             <select
@@ -331,7 +364,7 @@ export function DictionaryManagerCard(): React.JSX.Element {
             >
               {FINAL_ACTIONS.map((act) => (
                 <option key={act} value={act}>
-                  {act}
+                  {formatFinalAction(act)}
                 </option>
               ))}
             </select>
@@ -340,11 +373,12 @@ export function DictionaryManagerCard(): React.JSX.Element {
               className="inline-flex items-center justify-center gap-1 rounded-lg bg-[var(--la-archives)] px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 sm:col-span-2"
             >
               <Plus className="h-3.5 w-3.5" />
-              Tambah
+              {tr('Tambah', 'Add')}
             </button>
           </div>
           <p className="mt-1.5 text-[10px] text-[var(--la-ink-muted)]">
-            Format kolom CSV: <span className="font-mono">kode_klasifikasi, nama_seri, retensi_aktif, retensi_inaktif, nasib_akhir</span>
+            {tr('Format kolom CSV', 'CSV column format')}:{' '}
+            <span className="font-mono">kode_klasifikasi, nama_seri, retensi_aktif, retensi_inaktif, nasib_akhir</span>
           </p>
         </form>
       ) : (
@@ -357,21 +391,24 @@ export function DictionaryManagerCard(): React.JSX.Element {
               type="text"
               value={ddcCode}
               onChange={(e) => setDdcCode(e.target.value)}
-              placeholder="Kode (2X1)"
+              placeholder={tr('Kode (2X1)', 'Code (2X1)')}
               className="la-input rounded-lg bg-[var(--la-surface)] px-2.5 py-1.5 font-mono text-xs sm:col-span-2"
             />
             <input
               type="text"
               value={ddcLabel}
               onChange={(e) => setDdcLabel(e.target.value)}
-              placeholder="Nama kelas / subjek DDC"
+              placeholder={tr('Nama kelas / subjek DDC', 'DDC class / subject name')}
               className="la-input rounded-lg bg-[var(--la-surface)] px-2.5 py-1.5 text-xs sm:col-span-4"
             />
             <input
               type="text"
               value={ddcExamples}
               onChange={(e) => setDdcExamples(e.target.value)}
-              placeholder="Contoh topik / kata kunci (opsional)"
+              placeholder={tr(
+                'Contoh topik / kata kunci (opsional)',
+                'Example topics / keywords (optional)'
+              )}
               className="la-input rounded-lg bg-[var(--la-surface)] px-2.5 py-1.5 text-xs sm:col-span-4"
             />
             <button
@@ -379,11 +416,12 @@ export function DictionaryManagerCard(): React.JSX.Element {
               className="inline-flex items-center justify-center gap-1 rounded-lg bg-[var(--la-library)] px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 sm:col-span-2"
             >
               <Plus className="h-3.5 w-3.5" />
-              Tambah
+              {tr('Tambah', 'Add')}
             </button>
           </div>
           <p className="mt-1.5 text-[10px] text-[var(--la-ink-muted)]">
-            Format kolom CSV: <span className="font-mono">kode_ddc, nama_kelas, contoh_topik</span>
+            {tr('Format kolom CSV', 'CSV column format')}:{' '}
+            <span className="font-mono">kode_ddc, nama_kelas, contoh_topik</span>
           </p>
         </form>
       )}
@@ -398,7 +436,9 @@ export function DictionaryManagerCard(): React.JSX.Element {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={
-                tab === 'jra' ? 'Cari kode atau seri arsip...' : 'Cari kode atau subjek DDC...'
+                tab === 'jra'
+                  ? tr('Cari kode atau seri arsip...', 'Search archive code or series...')
+                  : tr('Cari kode atau subjek DDC...', 'Search DDC code or subject...')
               }
               className="la-input w-full rounded-lg py-1.5 pr-3 pl-8 text-xs"
             />
@@ -421,14 +461,15 @@ export function DictionaryManagerCard(): React.JSX.Element {
                         </span>
                       </div>
                       <div className="mt-0.5 text-[11px] text-[var(--la-ink-muted)]">
-                        Aktif {item.retentionActive} th • Inaktif {item.retentionInactive} th →{' '}
-                        <strong>{item.finalAction}</strong>
+                        {tr('Aktif', 'Active')} {item.retentionActive} {tr('th', 'yr')} •{' '}
+                        {tr('Inaktif', 'Inactive')} {item.retentionInactive} {tr('th', 'yr')} →{' '}
+                        <strong>{formatFinalAction(item.finalAction)}</strong>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => void handleDeleteEntry(item.id)}
-                      title="Hapus entri"
+                      title={tr('Hapus entri', 'Delete entry')}
                       className="shrink-0 rounded-md p-1 text-[var(--la-ink-muted)] hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -458,7 +499,7 @@ export function DictionaryManagerCard(): React.JSX.Element {
                     <button
                       type="button"
                       onClick={() => void handleDeleteEntry(item.id)}
-                      title="Hapus entri"
+                      title={tr('Hapus entri', 'Delete entry')}
                       className="shrink-0 rounded-md p-1 text-[var(--la-ink-muted)] hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -469,8 +510,15 @@ export function DictionaryManagerCard(): React.JSX.Element {
         </div>
       ) : (
         <div className="mt-4 rounded-lg border border-dashed border-[var(--la-border)] px-4 py-5 text-center text-xs text-[var(--la-ink-muted)]">
-          Belum ada entri {tab === 'jra' ? 'Kamus JRA' : 'Kamus DDC'} kustom. Saat ini form
-          menggunakan kamus bawaan LA Studio.
+          {tab === 'jra'
+            ? tr(
+                'Belum ada entri Kamus JRA kustom. Saat ini form menggunakan kamus bawaan LA Studio.',
+                'No custom JRA Dictionary entries yet. Forms currently use the built-in LA Studio dictionary.'
+              )
+            : tr(
+                'Belum ada entri Kamus DDC kustom. Saat ini form menggunakan kamus bawaan LA Studio.',
+                'No custom DDC Dictionary entries yet. Forms currently use the built-in LA Studio dictionary.'
+              )}
         </div>
       )}
     </div>

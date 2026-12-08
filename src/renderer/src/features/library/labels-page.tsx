@@ -17,6 +17,7 @@ import {
 import { useAppStore } from '../../stores/use-app-store'
 import { buildCode39SvgString, sanitizeCode39Value } from '../../utils/barcode-svg'
 import { cn } from '../../utils/cn'
+import { useLang } from '../../utils/i18n'
 import {
   DDC_CATALOG,
   DDC_MAIN_CLASSES,
@@ -35,6 +36,7 @@ import {
 type ActiveTab = 'generator' | 'printer'
 
 export function LabelsPage(): React.JSX.Element {
+  const { lang, isEn, tr } = useLang()
   const { settings } = useAppStore()
   const [activeTab, setActiveTab] = useState<ActiveTab>('generator')
 
@@ -113,20 +115,26 @@ export function LabelsPage(): React.JSX.Element {
       setCopiedNotice(true)
       window.setTimeout(() => setCopiedNotice(false), 1800)
     } catch {
-      showNotice('error', 'Gagal menyalin ke clipboard.')
+      showNotice('error', tr('Gagal menyalin ke clipboard.', 'Failed to copy to clipboard.'))
     }
   }
 
   const handleAddBuilderToQueue = (): void => {
     const newItem: PrintableBookLabel = {
       id: `custom-${Date.now()}`,
-      title: title.trim() || 'Tanpa Judul',
+      title: title.trim() || tr('Tanpa Judul', 'Untitled'),
       callNumber: computedCallNumber,
       barcode: sanitizeCode39Value(customBarcode || 'B00001'),
       copies: 1
     }
     setCustomQueue((prev) => [...prev, newItem])
-    showNotice('success', `Label "${newItem.callNumber}" ditambahkan ke antrean cetak PDF.`)
+    showNotice(
+      'success',
+      tr(
+        `Label "${newItem.callNumber}" ditambahkan ke antrean cetak PDF.`,
+        `Label "${newItem.callNumber}" added to the PDF print queue.`
+      )
+    )
   }
 
   const toggleBookSelection = (id: number): void => {
@@ -163,7 +171,13 @@ export function LabelsPage(): React.JSX.Element {
 
   const handleExportPdf = async (): Promise<void> => {
     if (combinedPrintItems.length === 0) {
-      showNotice('error', 'Pilih minimal 1 buku atau tambahkan label ke antrean cetak.')
+      showNotice(
+        'error',
+        tr(
+          'Pilih minimal 1 buku atau tambahkan label ke antrean cetak.',
+          'Select at least 1 book or add a label to the print queue.'
+        )
+      )
       return
     }
 
@@ -174,7 +188,8 @@ export function LabelsPage(): React.JSX.Element {
       paperPreset,
       useDdcColorCode,
       institutionName: settings.institutionName,
-      showInstitutionHeader
+      showInstitutionHeader,
+      language: lang
     })
 
     const dateStamp = new Date().toISOString().slice(0, 10)
@@ -224,7 +239,7 @@ export function LabelsPage(): React.JSX.Element {
             )}
           >
             <IconDdcIndex className="h-4 w-4" />
-            Panduan DDC & Generator Nomor Panggil
+            {tr('Panduan DDC & Generator Nomor Panggil', 'DDC Guide & Call Number Generator')}
           </button>
           <button
             type="button"
@@ -237,7 +252,7 @@ export function LabelsPage(): React.JSX.Element {
             )}
           >
             <Printer className="h-3.5 w-3.5" />
-            Cetak Label & Barcode (PDF)
+            {tr('Cetak Label & Barcode (PDF)', 'Print Labels & Barcodes (PDF)')}
             {combinedPrintItems.length > 0 && (
               <span className="rounded-full bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-bold">
                 {totalStickerCount}
@@ -255,14 +270,17 @@ export function LabelsPage(): React.JSX.Element {
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Panduan Cepat Klasifikasi DDC
+                  {tr('Panduan Cepat Klasifikasi DDC', 'Quick DDC Classification Guide')}
                 </h2>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  100 Divisi DDC + Kelas Populer Indonesia. Klik kelas untuk langsung dipakai.
+                  {tr(
+                    '100 Divisi DDC + Kelas Populer Indonesia. Klik kelas untuk langsung dipakai.',
+                    '100 DDC Divisions + Popular Classes. Click any class to apply immediately.'
+                  )}
                 </p>
               </div>
               <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                {filteredDdc.length} kelas
+                {filteredDdc.length} {tr('kelas', 'classes')}
               </span>
             </div>
 
@@ -272,7 +290,10 @@ export function LabelsPage(): React.JSX.Element {
                 type="text"
                 value={ddcSearch}
                 onChange={(e) => setDdcSearch(e.target.value)}
-                placeholder="Cari subjek: matematika, islam, novel, sejarah indonesia, komputer..."
+                placeholder={tr(
+                  'Cari subjek: matematika, islam, novel, sejarah indonesia, komputer...',
+                  'Search subject: mathematics, religion, fiction, history, computer...'
+                )}
                 className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pr-3 pl-9 text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
@@ -334,7 +355,7 @@ export function LabelsPage(): React.JSX.Element {
                     </div>
                     {item.isSchoolPreset && (
                       <span className="shrink-0 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
-                        Populer
+                        {tr('Populer', 'Popular')}
                       </span>
                     )}
                   </button>
@@ -349,14 +370,14 @@ export function LabelsPage(): React.JSX.Element {
               <div className="flex items-center gap-2">
                 <IconCallNumberStamp className="h-4 w-4 text-[var(--la-library)]" />
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Penyusun Nomor Panggil
+                  {tr('Penyusun Nomor Panggil', 'Call Number Builder')}
                 </h2>
               </div>
 
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                    Kode Koleksi (Opsional)
+                    {tr('Kode Koleksi (Opsional)', 'Collection Prefix (Optional)')}
                   </label>
                   <select
                     value={prefix}
@@ -366,16 +387,16 @@ export function LabelsPage(): React.JSX.Element {
                     }}
                     className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   >
-                    <option value="">Umum (tanpa kode)</option>
-                    <option value="R">R — Referensi</option>
-                    <option value="F">F — Fiksi</option>
-                    <option value="P">P — Pelajaran / Teks</option>
+                    <option value="">{tr('Umum (tanpa kode)', 'General (no prefix)')}</option>
+                    <option value="R">{tr('R — Referensi', 'R — Reference')}</option>
+                    <option value="F">{tr('F — Fiksi', 'F — Fiction')}</option>
+                    <option value="P">{tr('P — Pelajaran / Teks', 'P — Textbook')}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                    Nomor DDC (Bisa Ketik Rinci)
+                    {tr('Nomor DDC (Bisa Ketik Rinci)', 'DDC Number (Detailed Supported)')}
                   </label>
                   <input
                     type="text"
@@ -384,14 +405,14 @@ export function LabelsPage(): React.JSX.Element {
                       setDdcCode(e.target.value)
                       setManualCallNumber('')
                     }}
-                    placeholder="Contoh: 813 atau 005.133"
+                    placeholder={tr('Contoh: 813 atau 005.133', 'e.g., 813 or 005.133')}
                     className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                    Pengarang
+                    {tr('Pengarang', 'Author')}
                   </label>
                   <input
                     type="text"
@@ -400,14 +421,14 @@ export function LabelsPage(): React.JSX.Element {
                       setAuthor(e.target.value)
                       setManualCallNumber('')
                     }}
-                    placeholder="Nama pengarang"
+                    placeholder={tr('Nama pengarang', 'Author name')}
                     className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                    Judul Buku
+                    {tr('Judul Buku', 'Book Title')}
                   </label>
                   <input
                     type="text"
@@ -416,14 +437,14 @@ export function LabelsPage(): React.JSX.Element {
                       setTitle(e.target.value)
                       setManualCallNumber('')
                     }}
-                    placeholder="Judul buku"
+                    placeholder={tr('Judul buku', 'Book title')}
                     className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                    Kode Barcode (Code-39)
+                    {tr('Kode Barcode (Code-39)', 'Barcode Code (Code-39)')}
                   </label>
                   <input
                     type="text"
@@ -436,7 +457,7 @@ export function LabelsPage(): React.JSX.Element {
 
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                    Hasil Nomor Panggil (Edit Manual Jika Perlu)
+                    {tr('Hasil Nomor Panggil (Edit Manual Jika Perlu)', 'Generated Call Number (Editable)')}
                   </label>
                   <input
                     type="text"
@@ -450,12 +471,12 @@ export function LabelsPage(): React.JSX.Element {
               {/* Realistic Live Sticker Preview */}
               <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950/50">
                 <p className="mb-2 text-center text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-                  Preview Stiker Punggung + Barcode
+                  {tr('Preview Stiker Punggung + Barcode', 'Spine + Barcode Sticker Preview')}
                 </p>
                 <div className="mx-auto flex max-w-xs overflow-hidden rounded border border-slate-400 bg-white text-slate-900 shadow-xs">
                   <div className="flex w-1/3 flex-col items-center justify-center border-r border-slate-300 py-2">
                     <div className="w-full truncate border-b border-slate-200 px-1 pb-1 text-center text-[7px] font-bold uppercase">
-                      {settings.institutionName || 'PERPUSTAKAAN'}
+                      {settings.institutionName || tr('PERPUSTAKAAN', 'LIBRARY')}
                     </div>
                     <div className="flex flex-1 flex-col items-center justify-center py-2 font-mono text-sm leading-tight font-bold">
                       {previewLines.map((line, idx) => (
@@ -465,7 +486,7 @@ export function LabelsPage(): React.JSX.Element {
                   </div>
                   <div className="flex w-2/3 flex-col items-center justify-center px-2 py-2">
                     <div className="w-full truncate text-center text-[9px] font-semibold text-slate-700">
-                      {title || 'Judul Buku'}
+                      {title || tr('Judul Buku', 'Book Title')}
                     </div>
                     <div
                       className="mt-1 w-full"
@@ -488,12 +509,12 @@ export function LabelsPage(): React.JSX.Element {
                   {copiedNotice ? (
                     <>
                       <Check className="h-3.5 w-3.5 text-emerald-500" />
-                      Tersalin
+                      {tr('Tersalin', 'Copied')}
                     </>
                   ) : (
                     <>
                       <Copy className="h-3.5 w-3.5" />
-                      Salin Nomor
+                      {tr('Salin Nomor', 'Copy Call No.')}
                     </>
                   )}
                 </button>
@@ -503,7 +524,7 @@ export function LabelsPage(): React.JSX.Element {
                   className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-indigo-500 dark:hover:bg-indigo-400"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Masukkan ke Antrean Cetak
+                  {tr('Masukkan ke Antrean Cetak', 'Add to Print Queue')}
                 </button>
               </div>
             </div>
@@ -520,10 +541,13 @@ export function LabelsPage(): React.JSX.Element {
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    Pilih dari Katalog Cepat
+                    {tr('Pilih dari Katalog Cepat', 'Select from Quick Catalog')}
                   </h2>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Centang buku yang ingin dicetak labelnya.
+                    {tr(
+                      'Centang buku yang ingin dicetak labelnya.',
+                      'Check the books you want to print labels for.'
+                    )}
                   </p>
                 </div>
                 {catalogBooks.length > 0 && (
@@ -532,15 +556,19 @@ export function LabelsPage(): React.JSX.Element {
                     onClick={toggleSelectAllBooks}
                     className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
                   >
-                    {selectedBookIds.length === catalogBooks.length ? 'Batal Semua' : 'Pilih Semua'}
+                    {selectedBookIds.length === catalogBooks.length
+                      ? tr('Batal Semua', 'Deselect All')
+                      : tr('Pilih Semua', 'Select All')}
                   </button>
                 )}
               </div>
 
               {catalogBooks.length === 0 ? (
                 <p className="mt-4 rounded-lg bg-slate-50 p-4 text-center text-xs text-slate-500 dark:bg-slate-950 dark:text-slate-400">
-                  Belum ada buku di Katalog Cepat. Tambahkan buku di menu Katalog Cepat atau gunakan
-                  tab Generator di sebelah untuk membuat label cepat.
+                  {tr(
+                    'Belum ada buku di Katalog Cepat. Tambahkan buku di menu Katalog Cepat atau gunakan tab Generator di sebelah untuk membuat label cepat.',
+                    'No books in Quick Catalog yet. Add books in Quick Catalog or use the Generator tab to create quick labels.'
+                  )}
                 </p>
               ) : (
                 <div className="mt-3 max-h-64 space-y-1.5 overflow-y-auto pr-1">
@@ -567,11 +595,13 @@ export function LabelsPage(): React.JSX.Element {
                             {book.title}
                           </div>
                           <div className="flex items-center gap-2 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                            <span>{book.callNumber || 'Tanpa Call No.'}</span>
+                            <span>{book.callNumber || tr('Tanpa Call No.', 'No Call No.')}</span>
                             <span>•</span>
                             <span>{book.barcode || 'Auto'}</span>
                             <span>•</span>
-                            <span>{book.copies} eks</span>
+                            <span>
+                              {book.copies} {tr('eks', 'copies')}
+                            </span>
                           </div>
                         </div>
                       </label>
@@ -585,7 +615,7 @@ export function LabelsPage(): React.JSX.Element {
             {customQueue.length > 0 && (
               <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
                 <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  Label Tambahan dari Generator ({customQueue.length})
+                  {tr('Label Tambahan dari Generator', 'Extra Labels from Generator')} ({customQueue.length})
                 </h3>
                 <div className="mt-2 space-y-1.5">
                   {customQueue.map((item) => (
@@ -623,9 +653,9 @@ export function LabelsPage(): React.JSX.Element {
               <div className="flex flex-wrap items-center gap-2">
                 {(
                   [
-                    { id: 'combined', label: 'Punggung + Barcode' },
-                    { id: 'spine', label: 'Punggung Saja' },
-                    { id: 'barcode', label: 'Barcode Saja' }
+                    { id: 'combined', label: tr('Punggung + Barcode', 'Spine + Barcode') },
+                    { id: 'spine', label: tr('Punggung Saja', 'Spine Only') },
+                    { id: 'barcode', label: tr('Barcode Saja', 'Barcode Only') }
                   ] as const
                 ).map((opt) => (
                   <button
@@ -651,7 +681,12 @@ export function LabelsPage(): React.JSX.Element {
                 className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-indigo-500 dark:hover:bg-indigo-400"
               >
                 <Printer className="h-3.5 w-3.5" />
-                {exportingPdf ? 'Membuat PDF...' : `Simpan PDF (${totalStickerCount} stiker)`}
+                {exportingPdf
+                  ? tr('Membuat PDF...', 'Generating PDF...')
+                  : tr(
+                      `Simpan PDF (${totalStickerCount} stiker)`,
+                      `Save PDF (${totalStickerCount} stickers)`
+                    )}
               </button>
             </div>
 
@@ -664,7 +699,7 @@ export function LabelsPage(): React.JSX.Element {
                     onChange={(e) => setShowInstitutionHeader(e.target.checked)}
                     className="h-3.5 w-3.5 rounded accent-indigo-600"
                   />
-                  Tampilkan nama instansi
+                  {tr('Tampilkan nama instansi', 'Show institution name')}
                 </label>
 
                 <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
@@ -674,13 +709,13 @@ export function LabelsPage(): React.JSX.Element {
                     onChange={(e) => setUseDdcColorCode(e.target.checked)}
                     className="h-3.5 w-3.5 rounded accent-indigo-600"
                   />
-                  Kode Warna DDC (000–900)
+                  {tr('Kode Warna DDC (000–900)', 'DDC Color Code (000–900)')}
                 </label>
               </div>
 
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  Kertas / Stiker:
+                  {tr('Kertas / Stiker:', 'Paper / Sticker:')}
                 </span>
                 <select
                   value={paperPreset}
@@ -689,7 +724,7 @@ export function LabelsPage(): React.JSX.Element {
                 >
                   {LABEL_PAPER_PRESETS.map((preset) => (
                     <option key={preset.id} value={preset.id}>
-                      {preset.label} — {preset.detail}
+                      {isEn ? preset.labelEn : preset.label} — {isEn ? preset.detailEn : preset.detail}
                     </option>
                   ))}
                 </select>
@@ -702,10 +737,13 @@ export function LabelsPage(): React.JSX.Element {
                 <div className="flex h-64 flex-col items-center justify-center text-center">
                   <IconSpineBarcode className="h-9 w-9 text-[var(--la-ink-muted)]" />
                   <p className="mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-                    Belum ada stiker di antrean cetak
+                    {tr('Belum ada stiker di antrean cetak', 'No stickers in print queue yet')}
                   </p>
                   <p className="mt-0.5 text-[11px] text-slate-400">
-                    Centang buku dari katalog di kiri atau tambahkan dari tab Generator.
+                    {tr(
+                      'Centang buku dari katalog di kiri atau tambahkan dari tab Generator.',
+                      'Check books from the catalog on the left or add from the Generator tab.'
+                    )}
                   </p>
                 </div>
               ) : (
@@ -744,7 +782,7 @@ export function LabelsPage(): React.JSX.Element {
                                 style={headerStyle}
                                 className="truncate bg-slate-900 px-1.5 py-1 text-center text-[7px] font-bold text-white uppercase"
                               >
-                                {settings.institutionName || 'PERPUSTAKAAN'}
+                                {settings.institutionName || tr('PERPUSTAKAAN', 'LIBRARY')}
                               </div>
                             ) : useDdcColorCode ? (
                               <div className="h-1.5 w-full" style={{ backgroundColor: ddcColor.bg }} />
@@ -764,7 +802,7 @@ export function LabelsPage(): React.JSX.Element {
                                 style={headerStyle}
                                 className="truncate bg-slate-900 px-2 py-1 text-[7px] font-bold text-white uppercase"
                               >
-                                {settings.institutionName || 'PERPUSTAKAAN'}
+                                {settings.institutionName || tr('PERPUSTAKAAN', 'LIBRARY')}
                               </div>
                             ) : useDdcColorCode ? (
                               <div className="h-1.5 w-full" style={{ backgroundColor: ddcColor.bg }} />
@@ -790,7 +828,7 @@ export function LabelsPage(): React.JSX.Element {
                                   style={headerStyle}
                                   className="w-full truncate border-b border-slate-200 px-1 py-0.5 text-center text-[6.5px] font-bold uppercase"
                                 >
-                                  {settings.institutionName || 'PERPUSTAKAAN'}
+                                  {settings.institutionName || tr('PERPUSTAKAAN', 'LIBRARY')}
                                 </div>
                               ) : useDdcColorCode ? (
                                 <div className="h-1.5 w-full" style={{ backgroundColor: ddcColor.bg }} />

@@ -15,10 +15,15 @@ export type RouteId =
   | 'library-catalog'
   | 'library-labels'
   | 'library-stock-opname'
+  | 'library-circulation'
+  | 'library-stats'
   | 'archives-list'
   | 'archives-labels'
+  | 'archives-loans'
+  | 'archives-depot'
   | 'renamer'
   | 'pdf-toolkit'
+  | 'team-sync'
   | 'profile'
   | 'modules'
   | 'settings'
@@ -48,6 +53,7 @@ export interface AppSettings {
   onboardingCompleted: boolean
   installedModules: ModuleId[]
   enabledModules: ModuleId[]
+  circulationEnabled: boolean
   theme: ThemeMode
   language: AppLanguage
   sidebarCollapsed: boolean
@@ -234,6 +240,35 @@ export interface ImageFileEntry {
 
 export type PdfPageSizePreset = 'a4' | 'f4' | 'original'
 export type PdfOrientation = 'portrait' | 'landscape'
+export type PdfWatermarkStyle = 'diagonal' | 'top-stamp'
+export type PdfWatermarkColor = 'gray' | 'red' | 'blue'
+export type PdfPageNumberPosition = 'bottom-center' | 'bottom-right' | 'top-right'
+export type PdfPageNumberFormat = 'number-only' | 'of-total' | 'halaman-id' | 'page-en'
+export type PdfRotationDegrees = 0 | 90 | 180 | 270
+
+export interface PdfWatermarkPayload {
+  filePath: string
+  text: string
+  opacity: number
+  fontSize: number
+  style: PdfWatermarkStyle
+  color: PdfWatermarkColor
+}
+
+export interface PdfPageNumbersPayload {
+  filePath: string
+  position: PdfPageNumberPosition
+  format: PdfPageNumberFormat
+  startNumber: number
+  fontSize: number
+}
+
+export interface PdfOrganizePayload {
+  filePath: string
+  rotateDegrees: PdfRotationDegrees
+  rotatePagesText: string
+  deletePagesText: string
+}
 
 export interface PdfOperationResult {
   outputPaths: string[]
@@ -241,6 +276,109 @@ export interface PdfOperationResult {
   totalPages: number
   originalBytes?: number
   outputBytes?: number
+}
+
+export type OcrLanguage = 'ind' | 'eng' | 'ind+eng'
+
+export interface OcrExtractedFields {
+  documentNumber: string
+  year: number | null
+  subject: string
+}
+
+export interface OcrRecognizeResult {
+  filePath: string
+  fileName: string
+  sizeBytes: number
+  language: OcrLanguage
+  text: string
+  confidence: number
+  extractedFields: OcrExtractedFields
+}
+
+export interface OcrProgressEvent {
+  status: string
+  progress: number
+}
+
+export interface PendingOcrArchiveDraft {
+  archiveCode: string
+  description: string
+  year: number
+  notes: string
+  attachment?: {
+    filePath: string
+    fileName: string
+    sizeBytes: number
+  }
+}
+
+export type SyncConflictStrategy = 'skip-existing' | 'overwrite-existing' | 'keep-both'
+
+export interface SyncPackageMeta {
+  schemaVersion: number
+  exportedAt: string
+  exportedBy: string
+  institutionName: string
+  workspaceName: string
+}
+
+export interface SyncConflictSample {
+  key: string
+  label: string
+  localSummary: string
+  incomingSummary: string
+}
+
+export interface SyncMergePreview {
+  filePath: string
+  fileName: string
+  meta: SyncPackageMeta
+  totalIncomingBooks: number
+  newBooksCount: number
+  conflictBooksCount: number
+  sampleBookConflicts: SyncConflictSample[]
+  totalIncomingArchives: number
+  newArchivesCount: number
+  conflictArchivesCount: number
+  sampleArchiveConflicts: SyncConflictSample[]
+  newDdcCount: number
+  newJraCount: number
+  newPresetsCount: number
+}
+
+export interface SyncMergeResult {
+  booksInserted: number
+  booksUpdated: number
+  booksSkipped: number
+  archivesInserted: number
+  archivesUpdated: number
+  archivesSkipped: number
+  ddcInserted: number
+  jraInserted: number
+  presetsInserted: number
+}
+
+export interface SharedFolderSyncStatus {
+  folderPath: string
+  folderExists: boolean
+  syncFileExists: boolean
+  syncFileModifiedAt: string
+  lastSyncedAt: string
+  isLocked: boolean
+  lockOwner: string
+}
+
+export type AuditEntityType = 'book' | 'archive' | 'sync' | 'system'
+
+export interface AuditLogEntry {
+  id: number
+  action: string
+  entityType: AuditEntityType
+  entitySummary: string
+  actorName: string
+  details: string
+  createdAt: string
 }
 
 export interface WorkspaceInfo {
@@ -381,6 +519,93 @@ export interface RenameExecutionResult {
   count: number
 }
 
+export type ArchiveLoanStatus = 'borrowed' | 'returned'
+
+export interface ArchiveLoanRecord {
+  id: number
+  archiveId: number
+  archiveCodeSnapshot: string
+  archiveDescSnapshot: string
+  boxLocationSnapshot: string
+  borrowerName: string
+  borrowerUnit: string
+  borrowerContact: string
+  purpose: string
+  loanDate: string
+  dueDate: string
+  returnedAt: string
+  status: ArchiveLoanStatus
+  notes: string
+  createdAt: string
+}
+
+export interface ArchiveLoanInput {
+  archiveId: number
+  borrowerName: string
+  borrowerUnit: string
+  borrowerContact: string
+  purpose: string
+  loanDate: string
+  dueDate: string
+  notes: string
+}
+
+export type LibraryMemberStatus = 'active' | 'inactive'
+
+export interface LibraryMemberRecord {
+  id: number
+  memberCode: string
+  fullName: string
+  memberType: string
+  departmentOrClass: string
+  phone: string
+  email: string
+  status: LibraryMemberStatus
+  notes: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface LibraryMemberInput {
+  memberCode: string
+  fullName: string
+  memberType: string
+  departmentOrClass: string
+  phone: string
+  email: string
+  status: LibraryMemberStatus
+  notes: string
+}
+
+export type LibraryLoanStatus = 'borrowed' | 'returned'
+
+export interface LibraryLoanRecord {
+  id: number
+  memberId: number
+  memberCodeSnapshot: string
+  memberNameSnapshot: string
+  bookId: number | null
+  bookTitleSnapshot: string
+  bookBarcodeSnapshot: string
+  loanDate: string
+  dueDate: string
+  returnedAt: string
+  fineAmount: number
+  status: LibraryLoanStatus
+  notes: string
+  createdAt: string
+}
+
+export interface LibraryLoanInput {
+  memberId: number
+  bookId: number | null
+  bookTitleSnapshot: string
+  bookBarcodeSnapshot: string
+  loanDate: string
+  dueDate: string
+  notes: string
+}
+
 export const DEFAULT_USER_PROFILE: UserProfile = {
   fullName: '',
   roleTitle: '',
@@ -398,6 +623,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   onboardingCompleted: false,
   installedModules: [],
   enabledModules: [],
+  circulationEnabled: false,
   theme: 'light',
   language: 'id',
   sidebarCollapsed: false,

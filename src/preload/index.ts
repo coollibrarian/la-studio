@@ -3,7 +3,11 @@ import type {
   AppSettings,
   ArchiveAttachment,
   ArchiveInput,
+  ArchiveLoanInput,
+  ArchiveLoanRecord,
   ArchiveRecord,
+  AuditEntityType,
+  AuditLogEntry,
   BatchBookSaveResult,
   BatchDuplicateMode,
   BatchIsbnLookupItem,
@@ -24,24 +28,38 @@ import type {
   IsbnLookupResult,
   JraDictionaryEntry,
   JraDictionaryInput,
+  LibraryLoanInput,
+  LibraryLoanRecord,
+  LibraryMemberInput,
+  LibraryMemberRecord,
   ModuleDownloadResult,
   ModuleId,
+  OcrLanguage,
+  OcrProgressEvent,
+  OcrRecognizeResult,
   ParsedCsvFile,
   PdfExportPayload,
   PdfExportResult,
   PdfFileEntry,
   PdfOperationResult,
+  PdfOrganizePayload,
   PdfOrientation,
+  PdfPageNumbersPayload,
   PdfPageSizePreset,
+  PdfWatermarkPayload,
   RenameExecutionResult,
   RenamePair,
   RenamePresetRecord,
   RenamerFileEntry,
+  SharedFolderSyncStatus,
   StockOpnameItem,
   StockOpnameItemStatus,
   StockOpnameScanResult,
   StockOpnameSession,
   StockOpnameSessionStatus,
+  SyncConflictStrategy,
+  SyncMergePreview,
+  SyncMergeResult,
   WorkspacesState
 } from '../shared/types'
 
@@ -93,6 +111,7 @@ export interface LaStudioApi {
     update: (id: number, input: ArchiveInput) => Promise<IpcResponse<ArchiveRecord>>
     delete: (id: number) => Promise<IpcResponse<null>>
     exportCsv: () => Promise<IpcResponse<ExportResult>>
+    exportSrikandiCsv: () => Promise<IpcResponse<ExportResult>>
     bulkImport: (
       items: ArchiveInput[],
       skipDuplicates: boolean
@@ -137,6 +156,35 @@ export interface LaStudioApi {
       orientation: PdfOrientation
     ) => Promise<IpcResponse<PdfOperationResult>>
     compress: (filePath: string) => Promise<IpcResponse<PdfOperationResult>>
+    watermark: (payload: PdfWatermarkPayload) => Promise<IpcResponse<PdfOperationResult>>
+    pageNumbers: (payload: PdfPageNumbersPayload) => Promise<IpcResponse<PdfOperationResult>>
+    organize: (payload: PdfOrganizePayload) => Promise<IpcResponse<PdfOperationResult>>
+  }
+  ocr: {
+    pickImage: () => Promise<IpcResponse<ImageFileEntry>>
+    recognize: (filePath: string, language: OcrLanguage) => Promise<IpcResponse<OcrRecognizeResult>>
+    onProgress: (callback: (progress: OcrProgressEvent) => void) => () => void
+    saveText: (text: string, defaultFileName: string) => Promise<IpcResponse<{ filePath: string }>>
+  }
+  teamSync: {
+    exportPackage: () => Promise<
+      IpcResponse<{ filePath: string; booksCount: number; archivesCount: number }>
+    >
+    pickPreview: () => Promise<IpcResponse<SyncMergePreview>>
+    applyMerge: (
+      filePath: string,
+      strategy: SyncConflictStrategy
+    ) => Promise<IpcResponse<SyncMergeResult>>
+    getSharedStatus: () => Promise<IpcResponse<SharedFolderSyncStatus>>
+    pickSharedFolder: () => Promise<IpcResponse<SharedFolderSyncStatus>>
+    clearSharedFolder: () => Promise<IpcResponse<SharedFolderSyncStatus>>
+    pushShared: () => Promise<IpcResponse<SharedFolderSyncStatus>>
+    pullSharedPreview: () => Promise<IpcResponse<SyncMergePreview>>
+  }
+  audit: {
+    list: (entityType?: AuditEntityType | 'all') => Promise<IpcResponse<AuditLogEntry[]>>
+    clear: () => Promise<IpcResponse<null>>
+    exportCsv: () => Promise<IpcResponse<ExportResult>>
   }
   dictionary: {
     listDdc: () => Promise<IpcResponse<DdcDictionaryEntry[]>>
@@ -172,6 +220,25 @@ export interface LaStudioApi {
       notes?: string
     ) => Promise<IpcResponse<null>>
     exportCsv: (sessionId: number, sessionName: string) => Promise<IpcResponse<ExportResult>>
+  }
+  archiveLoans: {
+    list: () => Promise<IpcResponse<ArchiveLoanRecord[]>>
+    create: (input: ArchiveLoanInput) => Promise<IpcResponse<ArchiveLoanRecord>>
+    markReturned: (id: number) => Promise<IpcResponse<null>>
+    delete: (id: number) => Promise<IpcResponse<null>>
+  }
+  circulation: {
+    listMembers: (searchQuery?: string) => Promise<IpcResponse<LibraryMemberRecord[]>>
+    createMember: (input: LibraryMemberInput) => Promise<IpcResponse<LibraryMemberRecord>>
+    updateMember: (
+      id: number,
+      input: LibraryMemberInput
+    ) => Promise<IpcResponse<LibraryMemberRecord>>
+    deleteMember: (id: number) => Promise<IpcResponse<null>>
+    listLoans: () => Promise<IpcResponse<LibraryLoanRecord[]>>
+    createLoan: (input: LibraryLoanInput) => Promise<IpcResponse<LibraryLoanRecord>>
+    markLoanReturned: (id: number, fineAmount: number) => Promise<IpcResponse<null>>
+    deleteLoan: (id: number) => Promise<IpcResponse<null>>
   }
 }
 
@@ -228,6 +295,7 @@ const api: LaStudioApi = {
     update: (id, input) => ipcRenderer.invoke('archives:update', id, input),
     delete: (id) => ipcRenderer.invoke('archives:delete', id),
     exportCsv: () => ipcRenderer.invoke('archives:export-csv'),
+    exportSrikandiCsv: () => ipcRenderer.invoke('archives:export-srikandi-csv'),
     bulkImport: (items, skipDuplicates) =>
       ipcRenderer.invoke('archives:bulk-import', { items, skipDuplicates }),
     downloadTemplate: () => ipcRenderer.invoke('archives:download-template'),
@@ -257,7 +325,41 @@ const api: LaStudioApi = {
       ipcRenderer.invoke('pdf-toolkit:split', { filePath, mode, rangesText }),
     imagesToPdf: (filePaths, pageSize, orientation) =>
       ipcRenderer.invoke('pdf-toolkit:images-to-pdf', { filePaths, pageSize, orientation }),
-    compress: (filePath) => ipcRenderer.invoke('pdf-toolkit:compress', filePath)
+    compress: (filePath) => ipcRenderer.invoke('pdf-toolkit:compress', filePath),
+    watermark: (payload) => ipcRenderer.invoke('pdf-toolkit:watermark', payload),
+    pageNumbers: (payload) => ipcRenderer.invoke('pdf-toolkit:page-numbers', payload),
+    organize: (payload) => ipcRenderer.invoke('pdf-toolkit:organize', payload)
+  },
+  ocr: {
+    pickImage: () => ipcRenderer.invoke('ocr:pick-image'),
+    recognize: (filePath, language) => ipcRenderer.invoke('ocr:recognize', { filePath, language }),
+    onProgress: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, payload: OcrProgressEvent): void => {
+        callback(payload)
+      }
+      ipcRenderer.on('ocr:progress', listener)
+      return () => {
+        ipcRenderer.removeListener('ocr:progress', listener)
+      }
+    },
+    saveText: (text, defaultFileName) =>
+      ipcRenderer.invoke('ocr:save-text', { text, defaultFileName })
+  },
+  teamSync: {
+    exportPackage: () => ipcRenderer.invoke('team-sync:export'),
+    pickPreview: () => ipcRenderer.invoke('team-sync:pick-preview'),
+    applyMerge: (filePath, strategy) =>
+      ipcRenderer.invoke('team-sync:apply-merge', { filePath, strategy }),
+    getSharedStatus: () => ipcRenderer.invoke('team-sync:shared-status'),
+    pickSharedFolder: () => ipcRenderer.invoke('team-sync:shared-pick-folder'),
+    clearSharedFolder: () => ipcRenderer.invoke('team-sync:shared-clear-folder'),
+    pushShared: () => ipcRenderer.invoke('team-sync:shared-push'),
+    pullSharedPreview: () => ipcRenderer.invoke('team-sync:shared-pull-preview')
+  },
+  audit: {
+    list: (entityType) => ipcRenderer.invoke('audit:list', entityType),
+    clear: () => ipcRenderer.invoke('audit:clear'),
+    exportCsv: () => ipcRenderer.invoke('audit:export-csv')
   },
   dictionary: {
     listDdc: () => ipcRenderer.invoke('dictionary:ddc:list'),
@@ -287,6 +389,23 @@ const api: LaStudioApi = {
       ipcRenderer.invoke('stock-opname:items:update-status', { itemId, status, notes }),
     exportCsv: (sessionId, sessionName) =>
       ipcRenderer.invoke('stock-opname:export-csv', { sessionId, sessionName })
+  },
+  archiveLoans: {
+    list: () => ipcRenderer.invoke('archive-loans:list'),
+    create: (input) => ipcRenderer.invoke('archive-loans:create', input),
+    markReturned: (id) => ipcRenderer.invoke('archive-loans:return', id),
+    delete: (id) => ipcRenderer.invoke('archive-loans:delete', id)
+  },
+  circulation: {
+    listMembers: (searchQuery) => ipcRenderer.invoke('circulation:members:list', searchQuery),
+    createMember: (input) => ipcRenderer.invoke('circulation:members:create', input),
+    updateMember: (id, input) => ipcRenderer.invoke('circulation:members:update', id, input),
+    deleteMember: (id) => ipcRenderer.invoke('circulation:members:delete', id),
+    listLoans: () => ipcRenderer.invoke('circulation:loans:list'),
+    createLoan: (input) => ipcRenderer.invoke('circulation:loans:create', input),
+    markLoanReturned: (id, fineAmount) =>
+      ipcRenderer.invoke('circulation:loans:return', { id, fineAmount }),
+    deleteLoan: (id) => ipcRenderer.invoke('circulation:loans:delete', id)
   }
 }
 

@@ -93,6 +93,47 @@ function buildArchivesExcelCsv(archives: ArchiveRecord[]): string {
   return '\uFEFF' + [headers.join(','), ...rows].join('\r\n')
 }
 
+function buildSrikandiCsv(archives: ArchiveRecord[]): string {
+  // Format standar impor Daftar Berkas / Isi Berkas SRIKANDI ANRI
+  const headers = [
+    'Nomor Berkas',
+    'Kode Klasifikasi',
+    'Uraian Informasi Arsip',
+    'Kurun Waktu',
+    'Jumlah',
+    'Tingkat Perkembangan',
+    'Lokasi Simpan',
+    'Nomor Boks',
+    'Nomor Folder',
+    'Jangka Simpan Aktif (Tahun)',
+    'Jangka Simpan Inaktif (Tahun)',
+    'Nasib Akhir',
+    'Keterangan'
+  ]
+
+  const rows = archives.map((item, idx) =>
+    [
+      item.archiveCode || String(idx + 1),
+      item.classificationCode,
+      item.description,
+      item.year,
+      `${item.itemCount} berkas`,
+      item.developmentLevel,
+      item.rackLocation,
+      item.boxNumber,
+      item.folderNumber,
+      item.retentionActive,
+      item.retentionInactive,
+      item.finalAction,
+      item.notes
+    ]
+      .map(escapeCsvCell)
+      .join(',')
+  )
+
+  return '\uFEFF' + [headers.join(','), ...rows].join('\r\n')
+}
+
 export function registerArchivesIpc(): void {
   ipcMain.handle(
     'archives:list',
@@ -199,6 +240,45 @@ export function registerArchivesIpc(): void {
         success: false,
         data: null,
         message: error instanceof Error ? error.message : 'Gagal mengekspor daftar arsip.'
+      }
+    }
+  })
+
+  ipcMain.handle('archives:export-srikandi-csv', async (): Promise<IpcResponse<ExportResult>> => {
+    try {
+      const items = listArchives()
+      if (items.length === 0) {
+        return {
+          success: false,
+          data: null,
+          message: 'Belum ada data arsip untuk diekspor ke format SRIKANDI.'
+        }
+      }
+
+      const dateStamp = new Date().toISOString().slice(0, 10)
+      const saveResult = await dialog.showSaveDialog({
+        title: 'Simpan Daftar Arsip Format SRIKANDI (CSV)',
+        defaultPath: `la-studio-srikandi-${dateStamp}.csv`,
+        filters: [{ name: 'CSV File (SRIKANDI)', extensions: ['csv'] }]
+      })
+
+      if (saveResult.canceled || !saveResult.filePath) {
+        return { success: false, data: null, message: 'Ekspor dibatalkan.' }
+      }
+
+      const content = buildSrikandiCsv(items)
+      writeFileSync(saveResult.filePath, content, 'utf-8')
+
+      return {
+        success: true,
+        data: { filePath: saveResult.filePath, rowCount: items.length },
+        message: `Berhasil mengekspor ${items.length} berkas arsip format SRIKANDI.`
+      }
+    } catch (error) {
+      return {
+        success: false,
+        data: null,
+        message: error instanceof Error ? error.message : 'Gagal mengekspor format SRIKANDI.'
       }
     }
   })

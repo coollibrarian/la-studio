@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertCircle, CheckCircle2, CloudDownload, Loader2, Trash2 } from 'lucide-react'
+import { AlertCircle, BookUser, CheckCircle2, CloudDownload, Loader2, Trash2 } from 'lucide-react'
 import type { ModuleId } from '../../../../shared/types'
 import {
   IconArchiveFolder,
@@ -9,6 +9,7 @@ import {
 import { TiltSurface } from '../../components/ui/tilt-surface'
 import { useAppStore } from '../../stores/use-app-store'
 import { cn } from '../../utils/cn'
+import { useI18n, useLang } from '../../utils/i18n'
 
 interface ModuleDescriptor {
   id: ModuleId
@@ -18,37 +19,59 @@ interface ModuleDescriptor {
   tools: string[]
 }
 
-const MODULES: ModuleDescriptor[] = [
-  {
-    id: 'library',
-    name: 'Modul Pustakawan',
-    subtitle: 'Sekolah, Universitas, Instansi & Umum',
-    description:
-      'Kumpulan alat bantu untuk mempercepat pengolahan koleksi buku perpustakaan dan menyiapkan data impor ke SLiMS.',
-    tools: [
-      'Katalog Cepat (ISBN Lookup, Manual & Metadata Kustom)',
-      'Ekspor CSV format SLiMS 9 & Excel',
-      'Panduan 100 Divisi DDC & Cetak Label Punggung + Barcode'
-    ]
-  },
-  {
-    id: 'archives',
-    name: 'Modul Arsiparis',
-    subtitle: 'Instansi, Kampus, Kantor & Organisasi',
-    description:
-      'Kumpulan alat bantu untuk pemberkasan dokumen, pemantauan Jadwal Retensi Arsip (JRA), dan pelabelan fisik.',
-    tools: [
-      'Pemberkasan & Daftar Arsip Terstruktur',
-      'Kalkulator Retensi Otomatis (Aktif / Inaktif / Usul Musnah)',
-      'Cetak Label Boks & Map Arsip (PDF) + Ekspor Excel/PDF'
-    ]
-  }
-]
-
 export function ModuleManager(): React.JSX.Element {
-  const { settings, downloadModule, uninstallModule, toggleModule } = useAppStore()
+  const { settings, downloadModule, uninstallModule, toggleModule, toggleCirculation } =
+    useAppStore()
+  const t = useI18n()
+  const { tr } = useLang()
   const [busyModule, setBusyModule] = useState<ModuleId | null>(null)
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  const modules: ModuleDescriptor[] = [
+    {
+      id: 'library',
+      name: tr('Modul Pustakawan', 'Librarian Module'),
+      subtitle: tr('Sekolah, Universitas, Instansi & Umum', 'Schools, Universities, Agencies & Public'),
+      description: tr(
+        'Kumpulan alat bantu untuk mempercepat pengolahan koleksi buku perpustakaan dan menyiapkan data impor ke SLiMS / INLISLite.',
+        'Toolkit to accelerate book cataloging, barcode label printing, stock opname, and SLiMS / INLISLite / MARC21 exports.'
+      ),
+      tools: [
+        tr(
+          'Katalog Cepat (ISBN Lookup, Batch Scanner & Metadata Kustom)',
+          'Quick Catalog (ISBN Lookup, Batch Scanner & Custom Metadata)'
+        ),
+        tr(
+          'Ekspor CSV format SLiMS 9, INLISLite, MARC21 & Excel',
+          'Export to SLiMS 9, INLISLite, MARC21 (.mrk) & Excel CSV'
+        ),
+        tr(
+          'Panduan DDC, Cetak Label Punggung + Barcode & Stock Opname',
+          'DDC Directory, Spine + Barcode Labels & Stock Opname'
+        )
+      ]
+    },
+    {
+      id: 'archives',
+      name: tr('Modul Arsiparis', 'Archivist Module'),
+      subtitle: tr('Instansi, Kampus, Kantor & Organisasi', 'Agencies, Campuses, Offices & Organizations'),
+      description: tr(
+        'Kumpulan alat bantu untuk pemberkasan dokumen, pemantauan Jadwal Retensi Arsip (JRA), dan pelabelan fisik.',
+        'Toolkit for records filing, automated Records Retention Schedule (JRA) tracking, disposal reports, and box labeling.'
+      ),
+      tools: [
+        tr('Pemberkasan, Daftar Arsip & Lampiran Digital', 'Structured Archive Register & Digital Attachments'),
+        tr(
+          'Kalkulator Retensi Otomatis & Daftar Usul Musnah/Serah (ANRI)',
+          'Automated Retention Tracker & Disposal / Transfer Lists (ANRI)'
+        ),
+        tr(
+          'Cetak Label Boks & Map Arsip + QR Code Offline (PDF)',
+          'Box & Folder Label Printer with Offline QR Code (PDF)'
+        )
+      ]
+    }
+  ]
 
   const handleDownload = async (moduleId: ModuleId): Promise<void> => {
     setBusyModule(moduleId)
@@ -60,7 +83,10 @@ export function ModuleManager(): React.JSX.Element {
 
   const handleUninstall = async (mod: ModuleDescriptor): Promise<void> => {
     const confirmed = window.confirm(
-      `Hapus ${mod.name} dari perangkat? Data katalog/arsip yang sudah kamu simpan tetap aman dan kamu bisa mengunduh ulang modul ini kapan saja.`
+      tr(
+        `Hapus ${mod.name} dari perangkat? Data katalog/arsip yang sudah kamu simpan tetap aman dan kamu bisa mengunduh ulang modul ini kapan saja.`,
+        `Remove ${mod.name} from this device? Your saved catalog/archive data remains safe and you can reinstall this module anytime.`
+      )
     )
     if (!confirmed) return
 
@@ -92,7 +118,7 @@ export function ModuleManager(): React.JSX.Element {
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
-        {MODULES.map((mod) => {
+        {modules.map((mod) => {
           const installed = settings.installedModules.includes(mod.id)
           const enabled = installed && settings.enabledModules.includes(mod.id)
           const isLibrary = mod.id === 'library'
@@ -139,7 +165,11 @@ export function ModuleManager(): React.JSX.Element {
                             : 'border border-dashed border-[var(--la-border-strong)] text-[var(--la-ink-muted)]'
                       )}
                     >
-                      {enabled ? 'Terpasang · Aktif' : installed ? 'Terpasang · Nonaktif' : 'Belum Diunduh'}
+                      {enabled
+                        ? tr('Terpasang · Aktif', 'Installed · Active')
+                        : installed
+                          ? tr('Terpasang · Nonaktif', 'Installed · Inactive')
+                          : tr('Belum Diunduh', 'Not Installed')}
                     </span>
                   </div>
 
@@ -160,8 +190,8 @@ export function ModuleManager(): React.JSX.Element {
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--la-border)] pt-4">
                   <span className="text-[11px] text-[var(--la-ink-muted)]">
                     {installed
-                      ? 'Terpasang lokal (bisa dipakai offline)'
-                      : 'Unduh manual secara online'}
+                      ? t.modules.offlineNote
+                      : tr('Unduh manual secara online', 'Download manually online')}
                   </span>
 
                   {!installed ? (
@@ -176,7 +206,9 @@ export function ModuleManager(): React.JSX.Element {
                       ) : (
                         <CloudDownload className="h-3.5 w-3.5" />
                       )}
-                      {isBusy ? 'Mengunduh...' : 'Unduh Modul (Online)'}
+                      {isBusy
+                        ? tr('Mengunduh...', 'Downloading...')
+                        : tr('Unduh Modul (Online)', 'Download Module (Online)')}
                     </button>
                   ) : (
                     <div className="flex items-center gap-2">
@@ -184,11 +216,11 @@ export function ModuleManager(): React.JSX.Element {
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleUninstall(mod)}
-                        title="Hapus paket modul dari perangkat"
+                        title={tr('Hapus paket modul dari perangkat', 'Remove module package from device')}
                         className="la-press-3d inline-flex items-center gap-1 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface-subtle)] px-2.5 py-1.5 text-xs font-medium text-[var(--la-ink-muted)] hover:border-rose-300 hover:text-rose-600 disabled:opacity-60"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                        Hapus
+                        {tr('Hapus', 'Remove')}
                       </button>
                       <button
                         type="button"
@@ -201,7 +233,7 @@ export function ModuleManager(): React.JSX.Element {
                             : 'bg-[var(--la-ink)] text-[var(--la-surface)]'
                         )}
                       >
-                        {enabled ? 'Nonaktifkan' : 'Aktifkan'}
+                        {enabled ? t.modules.deactivate : t.modules.activate}
                       </button>
                     </div>
                   )}
@@ -212,6 +244,55 @@ export function ModuleManager(): React.JSX.Element {
         })}
       </div>
 
+      {/* Optional Sub-Module: Light Circulation & Member Cards */}
+      {settings.enabledModules.includes('library') && (
+        <div className="la-panel flex flex-wrap items-center justify-between gap-4 rounded-xl px-5 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--la-border)] bg-[var(--la-library-soft)] text-[var(--la-library)]">
+              <BookUser className="h-4 w-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-[var(--la-ink)]">
+                  {tr(
+                    'Sub-Modul Opsional: Sirkulasi Ringan & Kartu Anggota',
+                    'Optional Sub-Module: Light Circulation & Member Cards'
+                  )}
+                </h3>
+                <span
+                  className={cn(
+                    'rounded px-1.5 py-0.5 text-[10px] font-semibold',
+                    settings.circulationEnabled
+                      ? 'bg-[var(--la-archives-soft)] text-[var(--la-archives)]'
+                      : 'bg-[var(--la-surface-subtle)] text-[var(--la-ink-muted)]'
+                  )}
+                >
+                  {settings.circulationEnabled ? t.modules.active : t.modules.inactive}
+                </span>
+              </div>
+              <p className="text-xs text-[var(--la-ink-muted)]">
+                {tr(
+                  'Aktifkan untuk sekolah/komunitas yang belum memakai SLiMS/INLISLite: peminjaman, pengembalian, denda otomatis & cetak kartu anggota.',
+                  'Enable for schools/communities not using SLiMS/INLISLite: book loans, returns, auto-fines & printable member ID cards.'
+                )}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void toggleCirculation()}
+            className={cn(
+              'la-btn-3d rounded-lg px-3.5 py-1.5 text-xs font-semibold',
+              settings.circulationEnabled
+                ? 'border border-[var(--la-border)] bg-[var(--la-surface-subtle)] text-[var(--la-ink-secondary)] hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)]'
+                : 'bg-[var(--la-ink)] text-[var(--la-surface)]'
+            )}
+          >
+            {settings.circulationEnabled ? t.modules.deactivate : t.modules.activate}
+          </button>
+        </div>
+      )}
+
       {/* Core utility row */}
       <div className="la-panel flex items-center justify-between rounded-xl px-5 py-4">
         <div className="flex items-center gap-3">
@@ -220,15 +301,13 @@ export function ModuleManager(): React.JSX.Element {
           </div>
           <div>
             <h3 className="text-sm font-semibold text-[var(--la-ink)]">
-              Utilitas Inti: Batch File Renamer
+              {t.modules.coreTitle} & {t.nav.pdfToolkit}
             </h3>
-            <p className="text-xs text-[var(--la-ink-muted)]">
-              Selalu aktif sebagai alat bantu bersama untuk merapikan file scan dan e-book.
-            </p>
+            <p className="text-xs text-[var(--la-ink-muted)]">{t.modules.coreDesc}</p>
           </div>
         </div>
         <span className="rounded-md border border-[var(--la-border)] bg-[var(--la-surface-subtle)] px-2.5 py-0.5 text-xs font-medium text-[var(--la-ink-secondary)]">
-          Bawaan
+          {t.modules.builtIn}
         </span>
       </div>
     </div>

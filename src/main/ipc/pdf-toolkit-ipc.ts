@@ -1,14 +1,17 @@
 import { dialog, ipcMain } from 'electron'
 import { readFileSync, statSync, writeFileSync } from 'fs'
 import { basename, dirname, extname, join } from 'path'
-import { PDFDocument } from 'pdf-lib'
+import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib'
 import type {
   ImageFileEntry,
   IpcResponse,
   PdfFileEntry,
   PdfOperationResult,
+  PdfOrganizePayload,
   PdfOrientation,
+  PdfPageNumbersPayload,
   PdfPageSizePreset,
+  PdfWatermarkPayload,
   RenamerFileEntry
 } from '../../shared/types'
 
@@ -67,6 +70,17 @@ function parsePageRanges(raw: string, maxPages: number): number[][] {
   }
 
   return groups
+}
+
+function parsePageIndicesSet(raw: string, maxPages: number): Set<number> {
+  const trimmed = raw.trim()
+  if (!trimmed) return new Set<number>()
+  const groups = parsePageRanges(trimmed, maxPages)
+  const set = new Set<number>()
+  for (const g of groups) {
+    for (const idx of g) set.add(idx)
+  }
+  return set
 }
 
 function getPageDimensionsPt(
@@ -366,7 +380,6 @@ export function registerPdfToolkitIpc(): void {
           return { success: false, data: null, message: 'Kompresi dibatalkan.' }
         }
 
-        // Rebuild cleanly into a new PDFDocument to drop incremental history, unused objects & bloat
         const srcDoc = await PDFDocument.load(srcBytes, { ignoreEncryption: true })
         const cleanDoc = await PDFDocument.create()
         const copied = await cleanDoc.copyPages(srcDoc, srcDoc.getPageIndices())
@@ -401,6 +414,263 @@ export function registerPdfToolkitIpc(): void {
           success: false,
           data: null,
           message: error instanceof Error ? error.message : 'Gagal mengompres file PDF.'
+        }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'pdf-toolkit:watermark',
+    async (_event, payload: PdfWatermarkPayload): Promise<IpcResponse<PdfOperationResult>> => {
+      try {
+        const text = payload.text.trim()
+        if (!text) {
+          return { success: false, data: null, message: 'Teks watermark tidak boleh kosong.' }
+        }
+
+        const srcBytes = readFileSync(payload.filePath)
+        const baseName = basename(payload.filePath, extname(payload.filePath))
+
+        const saveRes = await dialog.showSaveDialog({
+          title: 'Simpan PDF dengan Watermark',
+          defaultPath: `${baseName}-watermark.pdf`,
+          filters: [{ name: 'PDF Document', extensions: ['pdf'] }]
+        })
+        if (saveRes.canceled || !saveRes.filePath) {
+          return { success: false, data: null, message: 'Watermark dibatalkan.' }
+        }
+
+        const pdfDoc = await PDFDocument.load(srcBytes, { ignoreEncryption: true })
+        const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
+        const fontSize = Math.min(72, Math.max(12, payload.fontSize || 44))
+        const opacity = Math.min(0.8, Math.max(0.05, payload.opacity || 0.22))
+
+        const color =
+          payload.color === 'red'
+            ? rgb(0.75, 0.12, 0.12)
+            : payload.color === 'blue'
+              ? rgb(0.1, 0.3, 0.65)
+              : rgb(0.32, 0.34, 0.38)
+
+        for (const page of pdfDoc.getPages()) {
+          const { width, height } = page.getSize()
+          if (payload.style === 'top-stamp') {
+            const stampFontSize = Math.min(fontSize, 16)
+            const textWidth = font.widthOfTextAtSize(text, stampFontSize)
+            const padX = 10
+            const padY = 5
+            const boxW = textWidth + padX * 2
+            const boxH = stampFontSize + padY * 2
+            const x = Math.max(24, width - boxW - 24)
+            const y = Math.max(24, height - boxH - 24)
+
+            page.drawRectangle({
+              x,
+              y,
+              width: boxW,
+              height: boxH,
+              borderColor: color,
+              borderWidth: 1.5,
+              borderOpacity: Math.min(1, opacity + 0.25),
+              opacity: 0
+            })
+            page.drawText(text, {
+              x: x + padX,
+              y: y + padY + 2,
+              size: stampFontSize,
+              font,
+              color,
+              opacity: Math.min(1, opacity + 0.25)
+            })
+          } else {
+            const textWidth = font.widthOfTextAtSize(text, fontSize)
+            const angleRad = (45 * Math.PI) / 180
+            const x = width / 2 - (textWidth / 2) * Math.cos(angleRad)
+            const y = height / 2 - (textWidth / 2) * Math.sin(angleRad)
+            page.drawText(text, {
+              x,
+              y,
+              size: fontSize,
+              font,
+              color,
+              opacity,
+              rotate: degrees(45)
+            })
+          }
+        }
+
+        const outBytes = await pdfDoc.save({ useObjectStreams: true })
+        writeFileSync(saveRes.filePath, Buffer.from(outBytes))
+        const outEntry = toRenamerEntry(saveRes.filePath)
+
+        return {
+          success: true,
+          data: {
+            outputPaths: [saveRes.filePath],
+            outputFiles: [outEntry],
+            totalPages: pdfDoc.getPageCount(),
+            outputBytes: outBytes.length
+          },
+          message: `Watermark "${text}" diterapkan ke ${pdfDoc.getPageCount()} halaman.`
+        }
+      } catch (error) {
+        return {
+          success: false,
+          data: null,
+          message: error instanceof Error ? error.message : 'Gagal menerapkan watermark PDF.'
+        }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'pdf-toolkit:page-numbers',
+    async (_event, payload: PdfPageNumbersPayload): Promise<IpcResponse<PdfOperationResult>> => {
+      try {
+        const srcBytes = readFileSync(payload.filePath)
+        const baseName = basename(payload.filePath, extname(payload.filePath))
+
+        const saveRes = await dialog.showSaveDialog({
+          title: 'Simpan PDF dengan Nomor Halaman',
+          defaultPath: `${baseName}-bernomor.pdf`,
+          filters: [{ name: 'PDF Document', extensions: ['pdf'] }]
+        })
+        if (saveRes.canceled || !saveRes.filePath) {
+          return { success: false, data: null, message: 'Penomoran halaman dibatalkan.' }
+        }
+
+        const pdfDoc = await PDFDocument.load(srcBytes, { ignoreEncryption: true })
+        const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
+        const fontSize = Math.min(20, Math.max(8, payload.fontSize || 10))
+        const startNum = Math.max(1, Math.floor(payload.startNumber || 1))
+        const pages = pdfDoc.getPages()
+        const totalDisplay = pages.length + startNum - 1
+
+        pages.forEach((page, idx) => {
+          const currentNum = startNum + idx
+          let label = String(currentNum)
+          if (payload.format === 'of-total') {
+            label = `${currentNum} / ${totalDisplay}`
+          } else if (payload.format === 'halaman-id') {
+            label = `Halaman ${currentNum} dari ${totalDisplay}`
+          } else if (payload.format === 'page-en') {
+            label = `Page ${currentNum} of ${totalDisplay}`
+          }
+
+          const { width, height } = page.getSize()
+          const textWidth = font.widthOfTextAtSize(label, fontSize)
+          const margin = 28
+
+          let x = (width - textWidth) / 2
+          let y = margin
+          if (payload.position === 'bottom-right') {
+            x = Math.max(margin, width - textWidth - margin)
+            y = margin
+          } else if (payload.position === 'top-right') {
+            x = Math.max(margin, width - textWidth - margin)
+            y = Math.max(margin, height - margin - fontSize)
+          }
+
+          page.drawText(label, {
+            x,
+            y,
+            size: fontSize,
+            font,
+            color: rgb(0.22, 0.24, 0.28)
+          })
+        })
+
+        const outBytes = await pdfDoc.save({ useObjectStreams: true })
+        writeFileSync(saveRes.filePath, Buffer.from(outBytes))
+        const outEntry = toRenamerEntry(saveRes.filePath)
+
+        return {
+          success: true,
+          data: {
+            outputPaths: [saveRes.filePath],
+            outputFiles: [outEntry],
+            totalPages: pages.length,
+            outputBytes: outBytes.length
+          },
+          message: `Nomor halaman berhasil ditambahkan ke ${pages.length} halaman.`
+        }
+      } catch (error) {
+        return {
+          success: false,
+          data: null,
+          message: error instanceof Error ? error.message : 'Gagal menambahkan nomor halaman.'
+        }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'pdf-toolkit:organize',
+    async (_event, payload: PdfOrganizePayload): Promise<IpcResponse<PdfOperationResult>> => {
+      try {
+        const srcBytes = readFileSync(payload.filePath)
+        const baseName = basename(payload.filePath, extname(payload.filePath))
+        const srcDoc = await PDFDocument.load(srcBytes, { ignoreEncryption: true })
+        const totalPages = srcDoc.getPageCount()
+
+        const deleteSet = parsePageIndicesSet(payload.deletePagesText ?? '', totalPages)
+        if (deleteSet.size >= totalPages) {
+          return {
+            success: false,
+            data: null,
+            message: 'Tidak bisa menghapus semua halaman PDF. Minimal 1 halaman harus tersisa.'
+          }
+        }
+
+        const rotateAll = !payload.rotatePagesText || payload.rotatePagesText.trim().toLowerCase() === 'all'
+        const rotateSet = rotateAll
+          ? new Set<number>(Array.from({ length: totalPages }, (_, i) => i))
+          : parsePageIndicesSet(payload.rotatePagesText, totalPages)
+
+        const saveRes = await dialog.showSaveDialog({
+          title: 'Simpan PDF Hasil Rotasi / Hapus Halaman',
+          defaultPath: `${baseName}-edited.pdf`,
+          filters: [{ name: 'PDF Document', extensions: ['pdf'] }]
+        })
+        if (saveRes.canceled || !saveRes.filePath) {
+          return { success: false, data: null, message: 'Proses halaman dibatalkan.' }
+        }
+
+        const keepIndices: number[] = []
+        for (let i = 0; i < totalPages; i += 1) {
+          if (!deleteSet.has(i)) keepIndices.push(i)
+        }
+
+        const outDoc = await PDFDocument.create()
+        const copied = await outDoc.copyPages(srcDoc, keepIndices)
+        copied.forEach((page, outIdx) => {
+          const origIdx = keepIndices[outIdx]
+          if (payload.rotateDegrees !== 0 && rotateSet.has(origIdx)) {
+            const currentAngle = page.getRotation().angle
+            page.setRotation(degrees((currentAngle + payload.rotateDegrees) % 360))
+          }
+          outDoc.addPage(page)
+        })
+
+        const outBytes = await outDoc.save({ useObjectStreams: true })
+        writeFileSync(saveRes.filePath, Buffer.from(outBytes))
+        const outEntry = toRenamerEntry(saveRes.filePath)
+
+        return {
+          success: true,
+          data: {
+            outputPaths: [saveRes.filePath],
+            outputFiles: [outEntry],
+            totalPages: outDoc.getPageCount(),
+            outputBytes: outBytes.length
+          },
+          message: `PDF berhasil diperbarui (${outDoc.getPageCount()} halaman tersisa, ${deleteSet.size} dihapus).`
+        }
+      } catch (error) {
+        return {
+          success: false,
+          data: null,
+          message: error instanceof Error ? error.message : 'Gagal memproses halaman PDF.'
         }
       }
     }

@@ -1,5 +1,7 @@
+import type { AppLanguage } from '../../../../shared/types'
 import { buildCode39SvgString, sanitizeCode39Value } from '../../utils/barcode-svg'
 import { parseCallNumberLines } from '../../utils/ddc-helper'
+import { pickLang } from '../../utils/i18n'
 
 export type LabelLayoutMode = 'combined' | 'spine' | 'barcode'
 
@@ -24,41 +26,83 @@ export interface DdcColorMeta {
   classLabel: string
 }
 
-const DDC_COLOR_MAP: Record<string, DdcColorMeta> = {
-  '0': { bg: '#334155', text: '#ffffff', classLabel: '000 Umum' },
-  '1': { bg: '#7c3aed', text: '#ffffff', classLabel: '100 Filsafat' },
-  '2': { bg: '#059669', text: '#ffffff', classLabel: '200 Agama' },
-  '3': { bg: '#2563eb', text: '#ffffff', classLabel: '300 Sosial' },
-  '4': { bg: '#0891b2', text: '#ffffff', classLabel: '400 Bahasa' },
-  '5': { bg: '#16a34a', text: '#ffffff', classLabel: '500 Sains' },
-  '6': { bg: '#ea580c', text: '#ffffff', classLabel: '600 Teknologi' },
-  '7': { bg: '#db2777', text: '#ffffff', classLabel: '700 Seni' },
-  '8': { bg: '#ca8a04', text: '#ffffff', classLabel: '800 Sastra' },
-  '9': { bg: '#991b1b', text: '#ffffff', classLabel: '900 Sejarah' }
+const DDC_COLOR_MAP: Record<string, { bg: string; text: string; idLabel: string; enLabel: string }> = {
+  '0': { bg: '#334155', text: '#ffffff', idLabel: '000 Umum', enLabel: '000 General' },
+  '1': { bg: '#7c3aed', text: '#ffffff', idLabel: '100 Filsafat', enLabel: '100 Philosophy' },
+  '2': { bg: '#059669', text: '#ffffff', idLabel: '200 Agama', enLabel: '200 Religion' },
+  '3': { bg: '#2563eb', text: '#ffffff', idLabel: '300 Sosial', enLabel: '300 Social Sciences' },
+  '4': { bg: '#0891b2', text: '#ffffff', idLabel: '400 Bahasa', enLabel: '400 Language' },
+  '5': { bg: '#16a34a', text: '#ffffff', idLabel: '500 Sains', enLabel: '500 Science' },
+  '6': { bg: '#ea580c', text: '#ffffff', idLabel: '600 Teknologi', enLabel: '600 Technology' },
+  '7': { bg: '#db2777', text: '#ffffff', idLabel: '700 Seni', enLabel: '700 Arts' },
+  '8': { bg: '#ca8a04', text: '#ffffff', idLabel: '800 Sastra', enLabel: '800 Literature' },
+  '9': { bg: '#991b1b', text: '#ffffff', idLabel: '900 Sejarah', enLabel: '900 History' }
 }
 
-export function getDdcColorMeta(callNumber: string): DdcColorMeta {
+export function getDdcColorMeta(callNumber: string, language: AppLanguage = 'id'): DdcColorMeta {
+  const resolve = (entry: { bg: string; text: string; idLabel: string; enLabel: string }): DdcColorMeta => ({
+    bg: entry.bg,
+    text: entry.text,
+    classLabel: pickLang(language, entry.idLabel, entry.enLabel)
+  })
   const match = callNumber.match(/\b([0-9])\d{1,2}/)
   if (match && DDC_COLOR_MAP[match[1]]) {
-    return DDC_COLOR_MAP[match[1]]
+    return resolve(DDC_COLOR_MAP[match[1]])
   }
   const upper = callNumber.trim().toUpperCase()
-  if (upper.startsWith('F ') || upper === 'F') return DDC_COLOR_MAP['8']
-  if (upper.startsWith('R ') || upper === 'R') return DDC_COLOR_MAP['0']
-  return { bg: '#0f172a', text: '#ffffff', classLabel: 'Standar' }
+  if (upper.startsWith('F ') || upper === 'F') return resolve(DDC_COLOR_MAP['8'])
+  if (upper.startsWith('R ') || upper === 'R') return resolve(DDC_COLOR_MAP['0'])
+  return { bg: '#0f172a', text: '#ffffff', classLabel: pickLang(language, 'Standar', 'Standard') }
 }
 
 export const LABEL_PAPER_PRESETS: Array<{
   id: LabelPaperPreset
   label: string
+  labelEn: string
   detail: string
+  detailEn: string
   isThermal: boolean
 }> = [
-  { id: 'a4-grid', label: 'A4 Grid Standar', detail: 'Kertas HVS / Stiker A4 biasa', isThermal: false },
-  { id: 'tj-103', label: 'Tom & Jerry 103', detail: '32 × 64 mm (3 kolom A4)', isThermal: false },
-  { id: 'tj-121', label: 'Tom & Jerry 121', detail: '38 × 75 mm (2 kolom A4)', isThermal: false },
-  { id: 'thermal-50x30', label: 'Thermal 50 × 30 mm', detail: '1 label per halaman roll', isThermal: true },
-  { id: 'thermal-80x40', label: 'Thermal 80 × 40 mm', detail: '1 label per halaman roll', isThermal: true }
+  {
+    id: 'a4-grid',
+    label: 'A4 Grid Standar',
+    labelEn: 'Standard A4 Grid',
+    detail: 'Kertas HVS / Stiker A4 biasa',
+    detailEn: 'Plain A4 paper / sticker sheet',
+    isThermal: false
+  },
+  {
+    id: 'tj-103',
+    label: 'Tom & Jerry 103',
+    labelEn: 'Tom & Jerry 103',
+    detail: '32 × 64 mm (3 kolom A4)',
+    detailEn: '32 × 64 mm (3 columns A4)',
+    isThermal: false
+  },
+  {
+    id: 'tj-121',
+    label: 'Tom & Jerry 121',
+    labelEn: 'Tom & Jerry 121',
+    detail: '38 × 75 mm (2 kolom A4)',
+    detailEn: '38 × 75 mm (2 columns A4)',
+    isThermal: false
+  },
+  {
+    id: 'thermal-50x30',
+    label: 'Thermal 50 × 30 mm',
+    labelEn: 'Thermal 50 × 30 mm',
+    detail: '1 label per halaman roll',
+    detailEn: '1 label per thermal roll page',
+    isThermal: true
+  },
+  {
+    id: 'thermal-80x40',
+    label: 'Thermal 80 × 40 mm',
+    labelEn: 'Thermal 80 × 40 mm',
+    detail: '1 label per halaman roll',
+    detailEn: '1 label per thermal roll page',
+    isThermal: true
+  }
 ]
 
 function escapeHtml(text: string): string {
@@ -78,8 +122,10 @@ export function buildBookLabelsPrintHtml(
     useDdcColorCode?: boolean
     institutionName: string
     showInstitutionHeader: boolean
+    language?: AppLanguage
   }
 ): string {
+  const language: AppLanguage = options.language ?? 'id'
   const paperPreset: LabelPaperPreset = options.paperPreset ?? 'a4-grid'
   const useDdcColor = Boolean(options.useDdcColorCode)
   const isThermal = paperPreset === 'thermal-50x30' || paperPreset === 'thermal-80x40'
@@ -92,7 +138,7 @@ export function buildBookLabelsPrintHtml(
     }
   }
 
-  const headerText = options.institutionName.trim() || 'PERPUSTAKAAN'
+  const headerText = options.institutionName.trim() || pickLang(language, 'PERPUSTAKAAN', 'LIBRARY')
 
   const cardsHtml = expanded
     .map((item) => {
@@ -104,7 +150,7 @@ export function buildBookLabelsPrintHtml(
         narrowWidth: paperPreset === 'thermal-50x30' ? 1.1 : 1.35
       })
       const shortTitle = item.title.length > 34 ? `${item.title.slice(0, 34)}…` : item.title
-      const ddcColor = getDdcColorMeta(item.callNumber)
+      const ddcColor = getDdcColorMeta(item.callNumber, language)
       const headerBgStyle = useDdcColor
         ? `background:${ddcColor.bg};color:${ddcColor.text};`
         : 'background:#0f172a;color:#ffffff;'
@@ -194,10 +240,10 @@ export function buildBookLabelsPrintHtml(
             : ''
 
   return `<!doctype html>
-<html lang="id">
+<html lang="${language}">
 <head>
   <meta charset="UTF-8" />
-  <title>Label Buku — LA Studio</title>
+  <title>${pickLang(language, 'Label Buku — LA Studio', 'Book Labels — LA Studio')}</title>
   <style>
     ${pageCss}
     * { box-sizing: border-box; }

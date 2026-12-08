@@ -1,4 +1,5 @@
-import type { StockOpnameItem, StockOpnameSession } from '../../../../shared/types'
+import type { AppLanguage, StockOpnameItem, StockOpnameSession } from '../../../../shared/types'
+import { pickLang } from '../../utils/i18n'
 
 function escapeHtml(text: string): string {
   return text
@@ -9,17 +10,32 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;')
 }
 
-function getStatusBadge(status: StockOpnameItem['status']): { label: string; style: string } {
+function getStatusBadge(
+  status: StockOpnameItem['status'],
+  language: AppLanguage = 'id'
+): { label: string; style: string } {
   if (status === 'found') {
-    return { label: 'Ada di Rak', style: 'background:#dcfce7;color:#166534;' }
+    return {
+      label: pickLang(language, 'Ada di Rak', 'Found'),
+      style: 'background:#dcfce7;color:#166534;'
+    }
   }
   if (status === 'damaged') {
-    return { label: 'Rusak', style: 'background:#fef3c7;color:#92400e;' }
+    return {
+      label: pickLang(language, 'Rusak', 'Damaged'),
+      style: 'background:#fef3c7;color:#92400e;'
+    }
   }
   if (status === 'unregistered') {
-    return { label: 'Tidak Terdaftar', style: 'background:#e0e7ff;color:#3730a3;' }
+    return {
+      label: pickLang(language, 'Tidak Terdaftar', 'Unregistered'),
+      style: 'background:#e0e7ff;color:#3730a3;'
+    }
   }
-  return { label: 'Belum Discan / Hilang', style: 'background:#ffe4e6;color:#9f1239;' }
+  return {
+    label: pickLang(language, 'Belum Discan / Hilang', 'Missing / Unscanned'),
+    style: 'background:#ffe4e6;color:#9f1239;'
+  }
 }
 
 export function buildStockOpnameReportPdfHtml(
@@ -31,24 +47,29 @@ export function buildStockOpnameReportPdfHtml(
     officerRole?: string
     officerId?: string
     city?: string
+    language?: AppLanguage
   }
 ): string {
-  const institution = options.institutionName.trim() || 'PERPUSTAKAAN'
-  const todayStr = new Date().toLocaleDateString('id-ID', {
+  const lang: AppLanguage = options.language ?? 'id'
+  const t = (id: string, en: string): string => pickLang(lang, id, en)
+
+  const institution = options.institutionName.trim() || t('PERPUSTAKAAN', 'LIBRARY')
+  const todayStr = new Date().toLocaleDateString(lang === 'en' ? 'en-US' : 'id-ID', {
     day: 'numeric',
     month: 'long',
     year: 'numeric'
   })
   const dateWithCity = options.city?.trim() ? `${options.city.trim()}, ${todayStr}` : todayStr
-  const officerRole = options.officerRole?.trim() || 'Pustakawan / Penanggung Jawab'
+  const officerRole =
+    options.officerRole?.trim() || t('Pustakawan / Penanggung Jawab', 'Librarian / Person in Charge')
   const officerName = options.officerName?.trim() || '( ........................................ )'
   const officerIdLine = options.officerId?.trim()
-    ? `<div style="font-size:8.5px;color:#475569;margin-top:2px;">NIP/ID: ${escapeHtml(options.officerId.trim())}</div>`
+    ? `<div style="font-size:8.5px;color:#475569;margin-top:2px;">${t('NIP/ID:', 'Employee ID:')} ${escapeHtml(options.officerId.trim())}</div>`
     : ''
 
   const rowsHtml = items
     .map((item, idx) => {
-      const badge = getStatusBadge(item.status)
+      const badge = getStatusBadge(item.status, lang)
       return `
         <tr>
           <td class="center">${idx + 1}</td>
@@ -63,10 +84,10 @@ export function buildStockOpnameReportPdfHtml(
     .join('')
 
   return `<!doctype html>
-<html lang="id">
+<html lang="${lang}">
 <head>
   <meta charset="UTF-8" />
-  <title>Laporan Stock Opname — LA Studio</title>
+  <title>${t('Laporan Stock Opname — LA Studio', 'Inventory Audit Report — LA Studio')}</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; padding: 18px; font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; font-size: 10px; }
@@ -92,29 +113,29 @@ export function buildStockOpnameReportPdfHtml(
 </head>
 <body>
   <div class="header">
-    <h1>BERITA ACARA & LAPORAN STOCK OPNAME KOLEKSI</h1>
+    <h1>${t('BERITA ACARA & LAPORAN STOCK OPNAME KOLEKSI', 'COLLECTION INVENTORY AUDIT REPORT & MINUTES')}</h1>
     <h2>${escapeHtml(institution)}</h2>
   </div>
   <div class="meta">
-    <div>Sesi: <strong>${escapeHtml(session.name)}</strong></div>
-    <div>Tanggal Cetak: ${escapeHtml(todayStr)} • LA Studio</div>
+    <div>${t('Sesi:', 'Session:')} <strong>${escapeHtml(session.name)}</strong></div>
+    <div>${t('Tanggal Cetak:', 'Print Date:')} ${escapeHtml(todayStr)} • LA Studio</div>
   </div>
   <div class="summary">
-    <div class="sum-box"><div class="sum-label">Total Katalog</div><div class="sum-val">${session.totalBooks}</div></div>
-    <div class="sum-box"><div class="sum-label">Ada di Rak</div><div class="sum-val" style="color:#166534;">${session.foundCount}</div></div>
-    <div class="sum-box"><div class="sum-label">Hilang / Belum</div><div class="sum-val" style="color:#9f1239;">${session.missingCount}</div></div>
-    <div class="sum-box"><div class="sum-label">Rusak</div><div class="sum-val" style="color:#92400e;">${session.damagedCount}</div></div>
-    <div class="sum-box"><div class="sum-label">Tdk Terdaftar</div><div class="sum-val" style="color:#3730a3;">${session.unregisteredCount}</div></div>
+    <div class="sum-box"><div class="sum-label">${t('Total Katalog', 'Total Catalog')}</div><div class="sum-val">${session.totalBooks}</div></div>
+    <div class="sum-box"><div class="sum-label">${t('Ada di Rak', 'Found')}</div><div class="sum-val" style="color:#166534;">${session.foundCount}</div></div>
+    <div class="sum-box"><div class="sum-label">${t('Hilang / Belum', 'Missing')}</div><div class="sum-val" style="color:#9f1239;">${session.missingCount}</div></div>
+    <div class="sum-box"><div class="sum-label">${t('Rusak', 'Damaged')}</div><div class="sum-val" style="color:#92400e;">${session.damagedCount}</div></div>
+    <div class="sum-box"><div class="sum-label">${t('Tdk Terdaftar', 'Unregistered')}</div><div class="sum-val" style="color:#3730a3;">${session.unregisteredCount}</div></div>
   </div>
   <table>
     <thead>
       <tr>
         <th style="width:28px;">No</th>
         <th style="width:90px;">Barcode</th>
-        <th style="width:105px;">Nomor Panggil</th>
-        <th>Judul Koleksi</th>
+        <th style="width:105px;">${t('Nomor Panggil', 'Call Number')}</th>
+        <th>${t('Judul Koleksi', 'Collection Title')}</th>
         <th style="width:115px;">Status</th>
-        <th style="width:110px;">Waktu Scan</th>
+        <th style="width:110px;">${t('Waktu Scan', 'Scanned At')}</th>
       </tr>
     </thead>
     <tbody>
@@ -123,8 +144,8 @@ export function buildStockOpnameReportPdfHtml(
   </table>
   <div class="signatures">
     <div class="sig-box">
-      <div>Mengetahui,</div>
-      <div>Kepala Perpustakaan / Pimpinan</div>
+      <div>${t('Mengetahui,', 'Acknowledged by,')}</div>
+      <div>${t('Kepala Perpustakaan / Pimpinan', 'Head Librarian / Director')}</div>
       <div class="sig-space"></div>
       <div class="sig-line">( ........................................ )</div>
     </div>

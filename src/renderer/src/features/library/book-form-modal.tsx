@@ -8,12 +8,14 @@ import type {
 } from '../../../../shared/types'
 import { IconCallNumberStamp } from '../../components/ui/studio-icons'
 import { cn } from '../../utils/cn'
+import { useLang } from '../../utils/i18n'
 import {
   DDC_CATALOG,
   generateCallNumber,
   generateDefaultBarcode,
   SCHOOL_DDC_PRESETS
 } from '../../utils/ddc-helper'
+import { suggestDdcClasses } from '../../utils/smart-assist'
 
 interface BookFormModalProps {
   open: boolean
@@ -37,15 +39,60 @@ const EMPTY_FORM: BookInput = {
   customMetadata: []
 }
 
-const SUGGESTED_METADATA_FIELDS: Array<{ key: string; placeholder: string }> = [
-  { key: 'Edisi', placeholder: 'Contoh: Cetakan ke-2 / Edisi Revisi' },
-  { key: 'Tempat Terbit', placeholder: 'Contoh: Jakarta' },
-  { key: 'Bahasa', placeholder: 'Contoh: Indonesia / Inggris' },
-  { key: 'Kolasi', placeholder: 'Contoh: xii, 240 hlm.; 21 cm' },
-  { key: 'Subjek', placeholder: 'Contoh: Fiksi Indonesia / Matematika' },
-  { key: 'Judul Seri', placeholder: 'Contoh: Seri Olimpiade Sains' },
-  { key: 'Sumber Perolehan', placeholder: 'Contoh: Dana BOS 2026 / Hibah' },
-  { key: 'Lokasi Rak', placeholder: 'Contoh: Rak A2 — Fiksi' }
+const SUGGESTED_METADATA_FIELDS: Array<{
+  keyId: string
+  keyEn: string
+  placeholderId: string
+  placeholderEn: string
+}> = [
+  {
+    keyId: 'Edisi',
+    keyEn: 'Edition',
+    placeholderId: 'Contoh: Cetakan ke-2 / Edisi Revisi',
+    placeholderEn: 'e.g., 2nd Printing / Revised Edition'
+  },
+  {
+    keyId: 'Tempat Terbit',
+    keyEn: 'Place of Publication',
+    placeholderId: 'Contoh: Jakarta',
+    placeholderEn: 'e.g., New York'
+  },
+  {
+    keyId: 'Bahasa',
+    keyEn: 'Language',
+    placeholderId: 'Contoh: Indonesia / Inggris',
+    placeholderEn: 'e.g., English / Indonesian'
+  },
+  {
+    keyId: 'Kolasi',
+    keyEn: 'Collation',
+    placeholderId: 'Contoh: xii, 240 hlm.; 21 cm',
+    placeholderEn: 'e.g., xii, 240 pp.; 21 cm'
+  },
+  {
+    keyId: 'Subjek',
+    keyEn: 'Subject',
+    placeholderId: 'Contoh: Fiksi Indonesia / Matematika',
+    placeholderEn: 'e.g., Fiction / Mathematics'
+  },
+  {
+    keyId: 'Judul Seri',
+    keyEn: 'Series Title',
+    placeholderId: 'Contoh: Seri Olimpiade Sains',
+    placeholderEn: 'e.g., Science Olympiad Series'
+  },
+  {
+    keyId: 'Sumber Perolehan',
+    keyEn: 'Acquisition Source',
+    placeholderId: 'Contoh: Dana BOS 2026 / Hibah',
+    placeholderEn: 'e.g., Grant 2026 / Donation'
+  },
+  {
+    keyId: 'Lokasi Rak',
+    keyEn: 'Shelf Location',
+    placeholderId: 'Contoh: Rak A2 — Fiksi',
+    placeholderEn: 'e.g., Shelf A2 — Fiction'
+  }
 ]
 
 export function BookFormModal({
@@ -55,6 +102,7 @@ export function BookFormModal({
   onClose,
   onSaved
 }: BookFormModalProps): React.JSX.Element | null {
+  const { isEn, tr } = useLang()
   const [form, setForm] = useState<BookInput>(EMPTY_FORM)
   const [customDdc, setCustomDdc] = useState<DdcDictionaryEntry[]>([])
   const [showDdcSuggestions, setShowDdcSuggestions] = useState(false)
@@ -146,12 +194,18 @@ export function BookFormModal({
   const handleLookupIsbn = async (): Promise<void> => {
     const clean = form.isbn.trim()
     if (!clean) {
-      setLookupStatus({ type: 'error', text: 'Masukkan nomor ISBN terlebih dahulu.' })
+      setLookupStatus({
+        type: 'error',
+        text: tr('Masukkan nomor ISBN terlebih dahulu.', 'Please enter an ISBN number first.')
+      })
       return
     }
 
     setLookingUp(true)
-    setLookupStatus({ type: 'info', text: 'Mencari data buku berdasarkan ISBN...' })
+    setLookupStatus({
+      type: 'info',
+      text: tr('Mencari data buku berdasarkan ISBN...', 'Looking up book metadata by ISBN...')
+    })
     const res = await window.laStudio.library.lookupIsbn(clean)
     setLookingUp(false)
 
@@ -178,6 +232,11 @@ export function BookFormModal({
       setLookupStatus({ type: 'error', text: res.message })
     }
   }
+
+  const smartDdcRecommendations = useMemo(
+    () => suggestDdcClasses(`${form.title} ${form.notes}`, customDdc, 3),
+    [form.title, form.notes, customDdc]
+  )
 
   const handleAutoCallNumber = (): void => {
     const generated = generateCallNumber(form.ddcClass, form.author, form.title)
@@ -220,16 +279,18 @@ export function BookFormModal({
   }
 
   const getValuePlaceholder = (key: string): string => {
+    const normalized = key.trim().toLowerCase()
     const match = SUGGESTED_METADATA_FIELDS.find(
-      (s) => s.key.toLowerCase() === key.trim().toLowerCase()
+      (s) => s.keyId.toLowerCase() === normalized || s.keyEn.toLowerCase() === normalized
     )
-    return match ? match.placeholder : 'Isi nilai metadata...'
+    if (match) return isEn ? match.placeholderEn : match.placeholderId
+    return tr('Isi nilai metadata...', 'Enter metadata value...')
   }
 
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
     if (!form.title.trim()) {
-      setErrorText('Judul buku wajib diisi.')
+      setErrorText(tr('Judul buku wajib diisi.', 'Book title is required.'))
       return
     }
 
@@ -257,17 +318,21 @@ export function BookFormModal({
         <div className="flex items-center justify-between border-b border-[var(--la-border)] px-6 py-4">
           <div>
             <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--la-ink)]">
-              {editingBook ? 'Edit Data Buku' : 'Tambah Buku ke Katalog'}
+              {editingBook
+                ? tr('Edit Data Buku', 'Edit Book Details')
+                : tr('Tambah Buku ke Katalog', 'Add Book to Catalog')}
             </h2>
             <p className="text-xs text-[var(--la-ink-muted)]">
-              Cari cepat via ISBN (online), isi manual (offline), dan tambahkan metadata kustom jika
-              dibutuhkan.
+              {tr(
+                'Cari cepat via ISBN (online), isi manual (offline), dan tambahkan metadata kustom jika dibutuhkan.',
+                'Quick lookup via ISBN (online), enter manually (offline), and add custom metadata if needed.'
+              )}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup dialog"
+            aria-label={tr('Tutup dialog', 'Close dialog')}
             className="rounded-lg p-1.5 text-[var(--la-ink-muted)] transition-colors hover:bg-[var(--la-surface-subtle)] hover:text-[var(--la-ink)]"
           >
             <X className="h-4 w-4" />
@@ -279,14 +344,17 @@ export function BookFormModal({
           {/* ISBN Lookup bar */}
           <div className="rounded-xl border border-[var(--la-border)] bg-[var(--la-library-soft)] p-3.5">
             <label className="block text-xs font-semibold text-[var(--la-library)]">
-              ISBN (10 / 13 digit) — Tarik Metadata Otomatis
+              {tr(
+                'ISBN (10 / 13 digit) — Tarik Metadata Otomatis',
+                'ISBN (10 / 13 digits) — Auto-Fetch Metadata'
+              )}
             </label>
             <div className="mt-2 flex gap-2">
               <input
                 type="text"
                 value={form.isbn}
                 onChange={(e) => setForm((prev) => ({ ...prev, isbn: e.target.value }))}
-                placeholder="Contoh: 9786022916628"
+                placeholder={tr('Contoh: 9786022916628', 'e.g., 9786022916628')}
                 className="la-input flex-1 rounded-lg bg-[var(--la-surface)] px-3 py-2 font-mono text-sm"
               />
               <button
@@ -300,7 +368,7 @@ export function BookFormModal({
                 ) : (
                   <Search className="h-3.5 w-3.5" />
                 )}
-                Cari ISBN
+                {tr('Cari ISBN', 'Lookup ISBN')}
               </button>
             </div>
             {lookupStatus && (
@@ -322,60 +390,60 @@ export function BookFormModal({
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label className="block text-xs font-medium text-[var(--la-ink-secondary)]">
-                Judul Buku <span className="text-[var(--la-danger)]">*</span>
+                {tr('Judul Buku', 'Book Title')} <span className="text-[var(--la-danger)]">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={form.title}
                 onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
-                placeholder="Masukkan judul lengkap buku"
+                placeholder={tr('Masukkan judul lengkap buku', 'Enter full book title')}
                 className="la-input mt-1 w-full rounded-lg px-3 py-2 text-sm"
               />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-[var(--la-ink-secondary)]">
-                Pengarang
+                {tr('Pengarang', 'Author')}
               </label>
               <input
                 type="text"
                 value={form.author}
                 onChange={(e) => setForm((prev) => ({ ...prev, author: e.target.value }))}
-                placeholder="Contoh: Andrea Hirata"
+                placeholder={tr('Contoh: Andrea Hirata', 'e.g., Andrea Hirata')}
                 className="la-input mt-1 w-full rounded-lg px-3 py-2 text-sm"
               />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-[var(--la-ink-secondary)]">
-                Penerbit
+                {tr('Penerbit', 'Publisher')}
               </label>
               <input
                 type="text"
                 value={form.publisher}
                 onChange={(e) => setForm((prev) => ({ ...prev, publisher: e.target.value }))}
-                placeholder="Contoh: Bentang Pustaka"
+                placeholder={tr('Contoh: Bentang Pustaka', 'e.g., Penguin Books')}
                 className="la-input mt-1 w-full rounded-lg px-3 py-2 text-sm"
               />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-[var(--la-ink-secondary)]">
-                Tahun Terbit
+                {tr('Tahun Terbit', 'Publication Year')}
               </label>
               <input
                 type="text"
                 value={form.publishYear}
                 onChange={(e) => setForm((prev) => ({ ...prev, publishYear: e.target.value }))}
-                placeholder="Contoh: 2024"
+                placeholder={tr('Contoh: 2024', 'e.g., 2024')}
                 className="la-input mt-1 w-full rounded-lg px-3 py-2 text-sm tabular-nums"
               />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-[var(--la-ink-secondary)]">
-                Jumlah Eksemplar
+                {tr('Jumlah Eksemplar', 'Number of Copies')}
               </label>
               <input
                 type="number"
@@ -390,12 +458,32 @@ export function BookFormModal({
 
             <div className="relative">
               <label className="flex items-center justify-between text-xs font-medium text-[var(--la-ink-secondary)]">
-                <span>Klasifikasi DDC</span>
+                <span>{tr('Klasifikasi DDC', 'DDC Classification')}</span>
                 <span className="inline-flex items-center gap-0.5 text-[10px] font-normal text-[var(--la-library)]">
                   <Sparkles className="h-2.5 w-2.5" />
-                  Autocomplete
+                  Smart DDC Assist
                 </span>
               </label>
+              {smartDdcRecommendations.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-lg border border-sky-200/80 bg-sky-50/70 px-2.5 py-1.5 dark:border-sky-900/60 dark:bg-sky-950/30">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-800 dark:text-sky-300">
+                    <Sparkles className="h-3 w-3" />
+                    {tr('Saran DDC:', 'Suggested DDC:')}
+                  </span>
+                  {smartDdcRecommendations.map((sug) => (
+                    <button
+                      key={sug.code}
+                      type="button"
+                      onClick={() => applyDdcCode(sug.code)}
+                      title={sug.label}
+                      className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-white px-2 py-0.5 text-[10px] font-medium text-sky-900 transition-colors hover:border-sky-400 hover:bg-sky-100 dark:border-sky-800 dark:bg-slate-900 dark:text-sky-200 dark:hover:bg-sky-900/60"
+                    >
+                      <span className="font-mono font-bold">{sug.code}</span>
+                      <span className="max-w-[140px] truncate">{sug.label.replace(/^[^—]+—\s*/, '')}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="mt-1 flex gap-2">
                 <input
                   type="text"
@@ -406,7 +494,7 @@ export function BookFormModal({
                     setForm((prev) => ({ ...prev, ddcClass: e.target.value }))
                     setShowDdcSuggestions(true)
                   }}
-                  placeholder="Ketik 813 / topik..."
+                  placeholder={tr('Ketik 813 / topik...', 'Type 813 / topic...')}
                   className="la-input w-32 rounded-lg px-3 py-2 font-mono text-sm"
                 />
                 <select
@@ -418,9 +506,9 @@ export function BookFormModal({
                   }}
                   className="la-input min-w-0 flex-1 rounded-lg px-2.5 py-2 text-xs"
                 >
-                  <option value="">Pilih cepat kelas DDC...</option>
+                  <option value="">{tr('Pilih cepat kelas DDC...', 'Quick-pick DDC class...')}</option>
                   {customDdc.length > 0 && (
-                    <optgroup label="Kamus DDC Instansi (Kustom)">
+                    <optgroup label={tr('Kamus DDC Instansi (Kustom)', 'Institution DDC Dictionary (Custom)')}>
                       {customDdc.map((item) => (
                         <option key={`custom-${item.id}`} value={item.code}>
                           {item.code} — {item.label}
@@ -428,7 +516,7 @@ export function BookFormModal({
                       ))}
                     </optgroup>
                   )}
-                  <optgroup label="Preset DDC Populer">
+                  <optgroup label={tr('Preset DDC Populer', 'Popular DDC Presets')}>
                     {SCHOOL_DDC_PRESETS.map((preset) => (
                       <option key={preset.code} value={preset.code}>
                         {preset.label}
@@ -461,7 +549,7 @@ export function BookFormModal({
                               : 'bg-[var(--la-surface-subtle)] text-[var(--la-ink-muted)]'
                           )}
                         >
-                          {item.isCustom ? 'Kustom' : 'Bawaan'}
+                          {item.isCustom ? tr('Kustom', 'Custom') : tr('Bawaan', 'Built-in')}
                         </span>
                       </div>
                       <span className="truncate text-[11px] text-[var(--la-ink-secondary)]">
@@ -480,20 +568,23 @@ export function BookFormModal({
 
             <div>
               <label className="block text-xs font-medium text-[var(--la-ink-secondary)]">
-                Nomor Panggil (Call Number)
+                {tr('Nomor Panggil (Call Number)', 'Call Number')}
               </label>
               <div className="mt-1 flex gap-1.5">
                 <input
                   type="text"
                   value={form.callNumber}
                   onChange={(e) => setForm((prev) => ({ ...prev, callNumber: e.target.value }))}
-                  placeholder="Contoh: 813 HIR l"
+                  placeholder={tr('Contoh: 813 HIR l', 'e.g., 813 HIR l')}
                   className="la-input min-w-0 flex-1 rounded-lg px-3 py-2 font-mono text-sm"
                 />
                 <button
                   type="button"
                   onClick={handleAutoCallNumber}
-                  title="Susun Nomor Panggil otomatis dari DDC, Pengarang & Judul"
+                  title={tr(
+                    'Susun Nomor Panggil otomatis dari DDC, Pengarang & Judul',
+                    'Auto-generate Call Number from DDC, Author & Title'
+                  )}
                   className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface-subtle)] px-2.5 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)]"
                 >
                   <IconCallNumberStamp className="h-3.5 w-3.5 text-[var(--la-library)]" />
@@ -504,26 +595,29 @@ export function BookFormModal({
 
             <div>
               <label className="block text-xs font-medium text-[var(--la-ink-secondary)]">
-                Kode Eksemplar / Barcode
+                {tr('Kode Eksemplar / Barcode', 'Item Code / Barcode')}
               </label>
               <input
                 type="text"
                 value={form.barcode}
                 onChange={(e) => setForm((prev) => ({ ...prev, barcode: e.target.value }))}
-                placeholder="Contoh: B00001"
+                placeholder={tr('Contoh: B00001', 'e.g., B00001')}
                 className="la-input mt-1 w-full rounded-lg px-3 py-2 font-mono text-sm"
               />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-[var(--la-ink-secondary)]">
-                Catatan (opsional)
+                {tr('Catatan (opsional)', 'Notes (optional)')}
               </label>
               <input
                 type="text"
                 value={form.notes}
                 onChange={(e) => setForm((prev) => ({ ...prev, notes: e.target.value }))}
-                placeholder="Contoh: Bantuan BOS 2026 / Kondisi baik"
+                placeholder={tr(
+                  'Contoh: Bantuan BOS 2026 / Kondisi baik',
+                  'e.g., Grant 2026 / Good condition'
+                )}
                 className="la-input mt-1 w-full rounded-lg px-3 py-2 text-sm"
               />
             </div>
@@ -536,10 +630,13 @@ export function BookFormModal({
                 <Tags className="h-4 w-4 text-[var(--la-library)]" />
                 <div>
                   <h3 className="text-xs font-semibold text-[var(--la-ink)]">
-                    Metadata Tambahan (Kustom)
+                    {tr('Metadata Tambahan (Kustom)', 'Additional Metadata (Custom)')}
                   </h3>
                   <p className="text-[11px] text-[var(--la-ink-muted)]">
-                    Tambahkan field lain di luar bawaan. Otomatis ikut terekspor ke SLiMS & Excel.
+                    {tr(
+                      'Tambahkan field lain di luar bawaan. Otomatis ikut terekspor ke SLiMS & Excel.',
+                      'Add extra fields beyond defaults. Automatically exported to SLiMS & Excel.'
+                    )}
                   </p>
                 </div>
               </div>
@@ -549,25 +646,28 @@ export function BookFormModal({
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)]"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Tambah Field Bebas
+                {tr('Tambah Field Bebas', 'Add Custom Field')}
               </button>
             </div>
 
             {/* Quick-add common library metadata chips */}
             <div className="mt-3 flex flex-wrap gap-1.5">
               {SUGGESTED_METADATA_FIELDS.map((item) => {
+                const displayKey = isEn ? item.keyEn : item.keyId
                 const alreadyAdded = form.customMetadata.some(
-                  (m) => m.key.toLowerCase() === item.key.toLowerCase()
+                  (m) =>
+                    m.key.toLowerCase() === item.keyId.toLowerCase() ||
+                    m.key.toLowerCase() === item.keyEn.toLowerCase()
                 )
                 return (
                   <button
-                    key={item.key}
+                    key={item.keyId}
                     type="button"
                     disabled={alreadyAdded}
-                    onClick={() => handleAddMetadataRow(item.key)}
+                    onClick={() => handleAddMetadataRow(displayKey)}
                     className="rounded-md border border-[var(--la-border)] bg-[var(--la-surface)] px-2 py-1 text-[11px] font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-library)] hover:text-[var(--la-library)] disabled:cursor-default disabled:opacity-45"
                   >
-                    + {item.key}
+                    + {displayKey}
                   </button>
                 )
               })}
@@ -582,7 +682,7 @@ export function BookFormModal({
                       type="text"
                       value={item.key}
                       onChange={(e) => handleUpdateMetadataRow(idx, 'key', e.target.value)}
-                      placeholder="Nama metadata (mis. Edisi)"
+                      placeholder={tr('Nama metadata (mis. Edisi)', 'Field name (e.g., Edition)')}
                       className="la-input w-40 shrink-0 rounded-lg bg-[var(--la-surface)] px-2.5 py-1.5 text-xs font-medium sm:w-44"
                     />
                     <input
@@ -595,7 +695,7 @@ export function BookFormModal({
                     <button
                       type="button"
                       onClick={() => handleRemoveMetadataRow(idx)}
-                      title="Hapus metadata ini"
+                      title={tr('Hapus metadata ini', 'Remove this metadata field')}
                       className="rounded-lg p-1.5 text-[var(--la-ink-muted)] transition-colors hover:bg-[var(--la-danger-soft)] hover:text-[var(--la-danger)]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -619,14 +719,18 @@ export function BookFormModal({
               onClick={onClose}
               className="rounded-lg border border-[var(--la-border)] bg-[var(--la-surface-subtle)] px-4 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)]"
             >
-              Batal
+              {tr('Batal', 'Cancel')}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--la-ink)] px-4 py-2 text-xs font-semibold text-[var(--la-surface)] transition-opacity hover:opacity-90 disabled:opacity-60"
             >
-              {saving ? 'Menyimpan...' : editingBook ? 'Simpan Perubahan' : 'Simpan ke Katalog'}
+              {saving
+                ? tr('Menyimpan...', 'Saving...')
+                : editingBook
+                  ? tr('Simpan Perubahan', 'Save Changes')
+                  : tr('Simpan ke Katalog', 'Save to Catalog')}
             </button>
           </div>
         </form>

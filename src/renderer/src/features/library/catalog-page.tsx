@@ -14,10 +14,12 @@ import type { BookExportFormat, BookRecord, ParsedCsvFile } from '../../../../sh
 import { CsvImportModal } from '../../components/ui/csv-import-modal'
 import { IconCatalogBook } from '../../components/ui/studio-icons'
 import { useAppStore } from '../../stores/use-app-store'
+import { useLang } from '../../utils/i18n'
 import { BatchIsbnModal } from './batch-isbn-modal'
 import { BookFormModal } from './book-form-modal'
 
 export function CatalogPage(): React.JSX.Element {
+  const { tr } = useLang()
   const refreshDbInfo = useAppStore((s) => s.refreshDbInfo)
   const [books, setBooks] = useState<BookRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -67,7 +69,12 @@ export function CatalogPage(): React.JSX.Element {
   }
 
   const handleDelete = async (book: BookRecord): Promise<void> => {
-    const confirmed = window.confirm(`Hapus buku "${book.title}" dari katalog lokal?`)
+    const confirmed = window.confirm(
+      tr(
+        `Hapus buku "${book.title}" dari katalog lokal?`,
+        `Delete "${book.title}" from the local catalog?`
+      )
+    )
     if (!confirmed) return
 
     const res = await window.laStudio.library.deleteBook(book.id)
@@ -85,7 +92,7 @@ export function CatalogPage(): React.JSX.Element {
     setExporting(null)
 
     if (res.success && res.data) {
-      showNotice('success', `${res.message} Tersimpan di: ${res.data.filePath}`)
+      showNotice('success', `${res.message} ${tr('Tersimpan di:', 'Saved to:')} ${res.data.filePath}`)
     } else if (res.message !== 'Ekspor dibatalkan.') {
       showNotice('error', res.message)
     }
@@ -136,7 +143,10 @@ export function CatalogPage(): React.JSX.Element {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari judul, pengarang, ISBN, nomor panggil..."
+            placeholder={tr(
+              'Cari judul, pengarang, ISBN, nomor panggil...',
+              'Search title, author, ISBN, call number...'
+            )}
             className="la-input w-full rounded-lg py-2 pr-3 pl-9 text-xs"
           />
         </div>
@@ -148,17 +158,20 @@ export function CatalogPage(): React.JSX.Element {
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-library)] hover:text-[var(--la-ink)]"
           >
             <Upload className="h-3.5 w-3.5 text-[var(--la-library)]" />
-            Impor CSV
+            {tr('Impor CSV', 'Import CSV')}
           </button>
 
           <button
             type="button"
             onClick={() => void handleDownloadTemplate()}
-            title="Unduh contoh file CSV agar format kolom langsung sesuai"
+            title={tr(
+              'Unduh contoh file CSV agar format kolom langsung sesuai',
+              'Download a sample CSV file so column headers match automatically'
+            )}
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface-subtle)] px-2.5 py-2 text-xs font-medium text-[var(--la-ink-muted)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)]"
           >
             <Download className="h-3.5 w-3.5" />
-            Template CSV
+            {tr('Template CSV', 'CSV Template')}
           </button>
 
           <button
@@ -168,7 +181,7 @@ export function CatalogPage(): React.JSX.Element {
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)] disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5 text-[var(--la-library)]" />
-            {exporting === 'slims-csv' ? 'Mengekspor...' : 'SLiMS CSV'}
+            {exporting === 'slims-csv' ? tr('Mengekspor...', 'Exporting...') : 'SLiMS CSV'}
           </button>
 
           <button
@@ -178,7 +191,7 @@ export function CatalogPage(): React.JSX.Element {
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)] disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
-            {exporting === 'inlislite-csv' ? 'Mengekspor...' : 'INLISLite'}
+            {exporting === 'inlislite-csv' ? tr('Mengekspor...', 'Exporting...') : 'INLISLite'}
           </button>
 
           <button
@@ -188,7 +201,7 @@ export function CatalogPage(): React.JSX.Element {
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)] disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
-            {exporting === 'marc21-mrk' ? 'Mengekspor...' : 'MARC21'}
+            {exporting === 'marc21-mrk' ? tr('Mengekspor...', 'Exporting...') : 'MARC21'}
           </button>
 
           <button
@@ -198,7 +211,7 @@ export function CatalogPage(): React.JSX.Element {
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)] disabled:opacity-50"
           >
             <FileSpreadsheet className="h-3.5 w-3.5 text-[var(--la-archives)]" />
-            {exporting === 'excel-csv' ? 'Mengekspor...' : 'Excel CSV'}
+            {exporting === 'excel-csv' ? tr('Mengekspor...', 'Exporting...') : 'Excel CSV'}
           </button>
 
           <button
@@ -216,7 +229,7 @@ export function CatalogPage(): React.JSX.Element {
             className="la-btn-3d inline-flex items-center gap-1.5 rounded-lg bg-[var(--la-ink)] px-3.5 py-2 text-xs font-semibold text-[var(--la-surface)]"
           >
             <Plus className="h-3.5 w-3.5" />
-            Tambah Buku
+            {tr('Tambah Buku', 'Add Book')}
           </button>
         </div>
       </div>
@@ -224,10 +237,16 @@ export function CatalogPage(): React.JSX.Element {
       {/* Summary strip */}
       <div className="flex items-center justify-between px-1 text-xs text-[var(--la-ink-muted)] tabular-nums">
         <span>
-          Menampilkan <strong className="text-[var(--la-ink)]">{books.length}</strong> judul (
-          {totalCopies} eksemplar)
+          {tr('Menampilkan', 'Showing')}{' '}
+          <strong className="text-[var(--la-ink)]">{books.length}</strong>{' '}
+          {tr('judul', 'titles')} ({totalCopies} {tr('eksemplar', 'copies')})
         </span>
-        <span>Format SLiMS CSV siap diimpor di Bibliografi → Import Data (SLiMS 9)</span>
+        <span>
+          {tr(
+            'Format SLiMS CSV siap diimpor di Bibliografi → Import Data (SLiMS 9)',
+            'SLiMS CSV format ready to import in Bibliography → Data Import (SLiMS 9)'
+          )}
+        </span>
       </div>
 
       {/* Data table */}
@@ -249,12 +268,20 @@ export function CatalogPage(): React.JSX.Element {
               <IconCatalogBook className="h-6 w-6" />
             </div>
             <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
-              {searchQuery ? 'Tidak ada buku yang cocok' : 'Katalog lokal masih kosong'}
+              {searchQuery
+                ? tr('Tidak ada buku yang cocok', 'No matching books found')
+                : tr('Katalog lokal masih kosong', 'Local catalog is still empty')}
             </h3>
             <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
               {searchQuery
-                ? 'Coba kata kunci pencarian lain atau hapus filter pencarian.'
-                : 'Mulai tambahkan buku baru lewat pencarian ISBN otomatis maupun input manual.'}
+                ? tr(
+                    'Coba kata kunci pencarian lain atau hapus filter pencarian.',
+                    'Try another search keyword or clear the search filter.'
+                  )
+                : tr(
+                    'Mulai tambahkan buku baru lewat pencarian ISBN otomatis maupun input manual.',
+                    'Start adding books via automatic ISBN lookup or manual entry.'
+                  )}
             </p>
             {!searchQuery && (
               <button
@@ -263,7 +290,7 @@ export function CatalogPage(): React.JSX.Element {
                 className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-indigo-500 dark:hover:bg-indigo-400"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Tambah Buku Pertama
+                {tr('Tambah Buku Pertama', 'Add First Book')}
               </button>
             )}
           </div>
@@ -272,13 +299,13 @@ export function CatalogPage(): React.JSX.Element {
             <table className="w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
-                  <th className="px-4 py-3">Judul & Pengarang</th>
+                  <th className="px-4 py-3">{tr('Judul & Pengarang', 'Title & Author')}</th>
                   <th className="px-4 py-3">ISBN</th>
-                  <th className="px-4 py-3">Penerbit / Tahun</th>
-                  <th className="px-4 py-3">Nomor Panggil</th>
+                  <th className="px-4 py-3">{tr('Penerbit / Tahun', 'Publisher / Year')}</th>
+                  <th className="px-4 py-3">{tr('Nomor Panggil', 'Call Number')}</th>
                   <th className="px-4 py-3">Barcode</th>
-                  <th className="px-4 py-3 text-center">Eks</th>
-                  <th className="px-4 py-3 text-right">Aksi</th>
+                  <th className="px-4 py-3 text-center">{tr('Eks', 'Copies')}</th>
+                  <th className="px-4 py-3 text-right">{tr('Aksi', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -305,7 +332,7 @@ export function CatalogPage(): React.JSX.Element {
                           ))}
                           {book.customMetadata.length > 3 && (
                             <span className="inline-block rounded bg-[var(--la-surface-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--la-ink-muted)]">
-                              +{book.customMetadata.length - 3} lainnya
+                              +{book.customMetadata.length - 3} {tr('lainnya', 'more')}
                             </span>
                           )}
                         </div>
@@ -340,7 +367,7 @@ export function CatalogPage(): React.JSX.Element {
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(book)}
-                          title="Edit buku"
+                          title={tr('Edit buku', 'Edit book')}
                           className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
                         >
                           <Pencil className="h-3.5 w-3.5" />
@@ -348,7 +375,7 @@ export function CatalogPage(): React.JSX.Element {
                         <button
                           type="button"
                           onClick={() => void handleDelete(book)}
-                          title="Hapus buku"
+                          title={tr('Hapus buku', 'Delete book')}
                           className="rounded-md p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
                         >
                           <Trash2 className="h-3.5 w-3.5" />

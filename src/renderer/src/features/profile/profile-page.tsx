@@ -23,6 +23,26 @@ const INSTITUTION_TYPES: InstitutionType[] = [
   'Pribadi / Lainnya'
 ]
 
+function getInstitutionTypeLabel(type: InstitutionType, isEn: boolean): string {
+  if (!isEn) return type
+  switch (type) {
+    case 'Sekolah':
+      return 'School'
+    case 'Universitas':
+      return 'University'
+    case 'Instansi Pemerintah':
+      return 'Government Agency'
+    case 'Perusahaan / Swasta':
+      return 'Company / Private'
+    case 'Perpustakaan Umum / Komunitas':
+      return 'Public / Community Library'
+    case 'Pribadi / Lainnya':
+      return 'Personal / Other'
+    default:
+      return type
+  }
+}
+
 function getInitials(name: string): string {
   const parts = name
     .trim()
@@ -33,20 +53,22 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
 }
 
-function resizeImageToSquareDataUrl(file: File, size = 256): Promise<string> {
+function resizeImageToSquareDataUrl(file: File, size = 256, isEn = false): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
-    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'))
+    reader.onerror = () =>
+      reject(new Error(isEn ? 'Failed to read image file.' : 'Gagal membaca file gambar.'))
     reader.onload = () => {
       const img = new Image()
-      img.onerror = () => reject(new Error('File bukan gambar yang valid.'))
+      img.onerror = () =>
+        reject(new Error(isEn ? 'File is not a valid image.' : 'File bukan gambar yang valid.'))
       img.onload = () => {
         const canvas = document.createElement('canvas')
         canvas.width = size
         canvas.height = size
         const ctx = canvas.getContext('2d')
         if (!ctx) {
-          reject(new Error('Canvas tidak tersedia.'))
+          reject(new Error(isEn ? 'Canvas is unavailable.' : 'Canvas tidak tersedia.'))
           return
         }
         const minSide = Math.min(img.width, img.height)
@@ -61,13 +83,15 @@ function resizeImageToSquareDataUrl(file: File, size = 256): Promise<string> {
   })
 }
 
-function resizeLogoPreserveAspect(file: File, maxSide = 256): Promise<string> {
+function resizeLogoPreserveAspect(file: File, maxSide = 256, isEn = false): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
-    reader.onerror = () => reject(new Error('Gagal membaca file logo.'))
+    reader.onerror = () =>
+      reject(new Error(isEn ? 'Failed to read logo file.' : 'Gagal membaca file logo.'))
     reader.onload = () => {
       const img = new Image()
-      img.onerror = () => reject(new Error('File bukan gambar yang valid.'))
+      img.onerror = () =>
+        reject(new Error(isEn ? 'File is not a valid image.' : 'File bukan gambar yang valid.'))
       img.onload = () => {
         const scale = Math.min(1, maxSide / Math.max(img.width, img.height))
         const width = Math.max(1, Math.round(img.width * scale))
@@ -77,7 +101,7 @@ function resizeLogoPreserveAspect(file: File, maxSide = 256): Promise<string> {
         canvas.height = height
         const ctx = canvas.getContext('2d')
         if (!ctx) {
-          reject(new Error('Canvas tidak tersedia.'))
+          reject(new Error(isEn ? 'Canvas is unavailable.' : 'Canvas tidak tersedia.'))
           return
         }
         ctx.drawImage(img, 0, 0, width, height)
@@ -118,7 +142,7 @@ export function ProfilePage(): React.JSX.Element {
 
     setPhotoError('')
     try {
-      const dataUrl = await resizeImageToSquareDataUrl(file, 256)
+      const dataUrl = await resizeImageToSquareDataUrl(file, 256, isEn)
       const nextProfile: UserProfile = { ...form, avatarDataUrl: dataUrl }
       setForm(nextProfile)
       await updateProfile(nextProfile)
@@ -157,7 +181,7 @@ export function ProfilePage(): React.JSX.Element {
 
     setLogoError('')
     try {
-      const dataUrl = await resizeLogoPreserveAspect(file, 256)
+      const dataUrl = await resizeLogoPreserveAspect(file, 256, isEn)
       const nextProfile: UserProfile = { ...form, institutionLogoDataUrl: dataUrl }
       setForm(nextProfile)
       await updateProfile(nextProfile)
@@ -207,7 +231,7 @@ export function ProfilePage(): React.JSX.Element {
                 {form.avatarDataUrl ? (
                   <img
                     src={form.avatarDataUrl}
-                    alt={form.fullName || 'Foto Profil'}
+                    alt={form.fullName || (isEn ? 'Profile Photo' : 'Foto Profil')}
                     className="h-full w-full object-cover"
                   />
                 ) : (
@@ -283,7 +307,7 @@ export function ProfilePage(): React.JSX.Element {
                 {form.institutionLogoDataUrl ? (
                   <img
                     src={form.institutionLogoDataUrl}
-                    alt={form.institutionName || 'Logo Instansi'}
+                    alt={form.institutionName || (isEn ? 'Institution Logo' : 'Logo Instansi')}
                     className="mt-0.5 h-7 w-7 shrink-0 rounded-md border border-[var(--la-border)] bg-[var(--la-surface-subtle)] object-contain p-0.5"
                   />
                 ) : (
@@ -294,7 +318,7 @@ export function ProfilePage(): React.JSX.Element {
                     {form.institutionName || (isEn ? 'Institution not set' : 'Instansi belum diisi')}
                   </div>
                   <div className="text-[11px] text-[var(--la-ink-muted)]">
-                    {form.institutionType}
+                    {getInstitutionTypeLabel(form.institutionType, isEn)}
                     {form.unitName ? ` • ${form.unitName}` : ''}
                   </div>
                 </div>
@@ -355,7 +379,7 @@ export function ProfilePage(): React.JSX.Element {
                 type="text"
                 value={form.fullName}
                 onChange={(e) => setForm((p) => ({ ...p, fullName: e.target.value }))}
-                placeholder="Contoh: Nadia Putri, S.IP."
+                placeholder={isEn ? 'Example: Nadia Putri, M.LIS.' : 'Contoh: Nadia Putri, S.IP.'}
                 className="la-input mt-1 w-full rounded-lg px-3 py-2 text-sm"
               />
             </div>
@@ -368,7 +392,7 @@ export function ProfilePage(): React.JSX.Element {
                 type="text"
                 value={form.roleTitle}
                 onChange={(e) => setForm((p) => ({ ...p, roleTitle: e.target.value }))}
-                placeholder="Contoh: Pustakawan / Arsiparis"
+                placeholder={isEn ? 'Example: Librarian / Archivist' : 'Contoh: Pustakawan / Arsiparis'}
                 className="la-input mt-1 w-full rounded-lg px-3 py-2 text-sm"
               />
             </div>
@@ -381,7 +405,7 @@ export function ProfilePage(): React.JSX.Element {
                 type="text"
                 value={form.employeeId}
                 onChange={(e) => setForm((p) => ({ ...p, employeeId: e.target.value }))}
-                placeholder="Opsional"
+                placeholder={isEn ? 'Optional' : 'Opsional'}
                 className="la-input mt-1 w-full rounded-lg px-3 py-2 font-mono text-sm"
               />
             </div>
@@ -394,7 +418,7 @@ export function ProfilePage(): React.JSX.Element {
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
-                placeholder="nama@instansi.id"
+                placeholder={isEn ? 'name@institution.org' : 'nama@instansi.id'}
                 className="la-input mt-1 w-full rounded-lg px-3 py-2 text-sm"
               />
             </div>
@@ -419,7 +443,7 @@ export function ProfilePage(): React.JSX.Element {
                   {form.institutionLogoDataUrl ? (
                     <img
                       src={form.institutionLogoDataUrl}
-                      alt="Logo Instansi"
+                      alt={isEn ? 'Institution Logo' : 'Logo Instansi'}
                       className="h-full w-full object-contain"
                     />
                   ) : (
@@ -493,7 +517,11 @@ export function ProfilePage(): React.JSX.Element {
                 type="text"
                 value={form.institutionName}
                 onChange={(e) => setForm((p) => ({ ...p, institutionName: e.target.value }))}
-                placeholder="Contoh: Perpustakaan Universitas / Dinas / Sekolah"
+                placeholder={
+                  isEn
+                    ? 'Example: University Library / Records Office / School'
+                    : 'Contoh: Perpustakaan Universitas / Dinas / Sekolah'
+                }
                 className="la-input mt-1 w-full rounded-lg px-3 py-2 text-sm"
               />
             </div>
@@ -511,7 +539,7 @@ export function ProfilePage(): React.JSX.Element {
               >
                 {INSTITUTION_TYPES.map((type) => (
                   <option key={type} value={type}>
-                    {type}
+                    {getInstitutionTypeLabel(type, isEn)}
                   </option>
                 ))}
               </select>
@@ -525,7 +553,11 @@ export function ProfilePage(): React.JSX.Element {
                 type="text"
                 value={form.unitName}
                 onChange={(e) => setForm((p) => ({ ...p, unitName: e.target.value }))}
-                placeholder="Contoh: Bagian Tata Usaha / Perpustakaan Pusat"
+                placeholder={
+                  isEn
+                    ? 'Example: Records Unit / Central Library'
+                    : 'Contoh: Bagian Tata Usaha / Perpustakaan Pusat'
+                }
                 className="la-input mt-1 w-full rounded-lg px-3 py-2 text-sm"
               />
             </div>
@@ -538,7 +570,7 @@ export function ProfilePage(): React.JSX.Element {
                 type="text"
                 value={form.city}
                 onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))}
-                placeholder="Contoh: Bandung"
+                placeholder={isEn ? 'Example: Bandung' : 'Contoh: Bandung'}
                 className="la-input mt-1 w-full rounded-lg px-3 py-2 text-sm"
               />
             </div>

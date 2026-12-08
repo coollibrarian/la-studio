@@ -1,8 +1,13 @@
 import type { ComponentType } from 'react'
 import {
+  BarChart3,
+  BookUser,
   ClipboardCheck,
+  FileOutput,
   FileStack,
+  FolderSync,
   Layers,
+  Map,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -60,18 +65,33 @@ export function Sidebar(): React.JSX.Element {
   ]
 
   if (hasLibrary) {
+    const libraryItems: NavItem[] = [
+      { id: 'library-catalog', label: t.nav.catalog, icon: IconCatalogBook, domain: 'library' },
+      { id: 'library-labels', label: t.nav.bookLabels, icon: IconSpineBarcode, domain: 'library' },
+      {
+        id: 'library-stock-opname',
+        label: t.nav.stockOpname,
+        icon: ClipboardCheck,
+        domain: 'library'
+      },
+      {
+        id: 'library-stats',
+        label: t.nav.libraryStats,
+        icon: BarChart3,
+        domain: 'library'
+      }
+    ]
+    if (settings.circulationEnabled) {
+      libraryItems.splice(3, 0, {
+        id: 'library-circulation',
+        label: t.nav.circulation,
+        icon: BookUser,
+        domain: 'library'
+      })
+    }
     groups.push({
       title: t.nav.librarian,
-      items: [
-        { id: 'library-catalog', label: t.nav.catalog, icon: IconCatalogBook, domain: 'library' },
-        { id: 'library-labels', label: t.nav.bookLabels, icon: IconSpineBarcode, domain: 'library' },
-        {
-          id: 'library-stock-opname',
-          label: t.nav.stockOpname,
-          icon: ClipboardCheck,
-          domain: 'library'
-        }
-      ]
+      items: libraryItems
     })
   }
 
@@ -90,6 +110,18 @@ export function Sidebar(): React.JSX.Element {
           label: t.nav.archiveLabels,
           icon: IconArchiveBox,
           domain: 'archives'
+        },
+        {
+          id: 'archives-loans',
+          label: t.nav.archiveLoans,
+          icon: FileOutput,
+          domain: 'archives'
+        },
+        {
+          id: 'archives-depot',
+          label: t.nav.depotMap,
+          icon: Map,
+          domain: 'archives'
         }
       ]
     })
@@ -99,7 +131,8 @@ export function Sidebar(): React.JSX.Element {
     title: t.nav.utilities,
     items: [
       { id: 'renamer', label: t.nav.renamer, icon: IconBatchRename, domain: 'utility' },
-      { id: 'pdf-toolkit', label: t.nav.pdfToolkit, icon: FileStack, domain: 'utility' }
+      { id: 'pdf-toolkit', label: t.nav.pdfToolkit, icon: FileStack, domain: 'utility' },
+      { id: 'team-sync', label: t.nav.teamSync, icon: FolderSync, domain: 'utility' }
     ]
   })
 
@@ -114,7 +147,7 @@ export function Sidebar(): React.JSX.Element {
 
   return (
     <aside
-      aria-label="Navigasi utama"
+      aria-label="Main navigation"
       className={cn(
         'flex h-full shrink-0 flex-col border-r border-[var(--la-border)] bg-[var(--la-sidebar)] transition-[width] duration-150 ease-out',
         collapsed ? 'w-[64px]' : 'w-[236px]'
@@ -152,9 +185,9 @@ export function Sidebar(): React.JSX.Element {
           <button
             type="button"
             onClick={() => void toggleSidebar()}
-            aria-label="Lipat sidebar"
+            aria-label={t.nav.collapseSidebar}
             className="rounded-md p-1.5 text-[var(--la-ink-muted)] transition-colors hover:bg-[var(--la-surface)]/70 hover:text-[var(--la-ink)]"
-            title="Lipat sidebar"
+            title={t.nav.collapseSidebar}
           >
             <PanelLeftClose className="h-4 w-4" />
           </button>
@@ -167,9 +200,9 @@ export function Sidebar(): React.JSX.Element {
           <button
             type="button"
             onClick={() => void toggleSidebar()}
-            aria-label="Buka sidebar"
+            aria-label={t.nav.expandSidebar}
             className="rounded-md p-1.5 text-[var(--la-ink-muted)] transition-colors hover:bg-[var(--la-surface)]/70 hover:text-[var(--la-ink)]"
-            title="Buka sidebar"
+            title={t.nav.expandSidebar}
           >
             <PanelLeftOpen className="h-4 w-4" />
           </button>
@@ -182,18 +215,18 @@ export function Sidebar(): React.JSX.Element {
           <div className="mb-1 flex items-center justify-between px-1">
             <span className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-wider text-[var(--la-ink-muted)] uppercase">
               <Layers className="h-3 w-3 text-[var(--la-accent)]" />
-              Workspace
+              {t.nav.workspace}
             </span>
             <button
               type="button"
               onClick={() => setRoute('settings')}
               className="text-[10px] font-medium text-[var(--la-accent)] hover:underline"
             >
-              + Baru
+              {t.nav.newWorkspaceBtn}
             </button>
           </div>
           <select
-            aria-label="Pilih Workspace Aktif"
+            aria-label={t.nav.selectWorkspaceAria}
             value={workspacesState.activeWorkspaceId}
             onChange={(e) => void switchActiveWorkspace(e.target.value)}
             className="la-input w-full rounded-md bg-[var(--la-surface)] px-2 py-1.5 text-xs font-medium text-[var(--la-ink)]"
@@ -283,7 +316,7 @@ export function Sidebar(): React.JSX.Element {
           type="button"
           onClick={() => setRoute('modules')}
           aria-current={activeRoute === 'modules' ? 'page' : undefined}
-          title={collapsed ? 'Kelola Modul' : undefined}
+          title={collapsed ? t.nav.modules : undefined}
           className={cn(
             'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors duration-150',
             collapsed && 'justify-center px-0',

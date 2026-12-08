@@ -24,7 +24,7 @@ import type {
 import { IconLocalVault } from '../../components/ui/studio-icons'
 import { useAppStore } from '../../stores/use-app-store'
 import { cn } from '../../utils/cn'
-import { useI18n } from '../../utils/i18n'
+import { useI18n, useLang } from '../../utils/i18n'
 import { DictionaryManagerCard } from './dictionary-manager-card'
 
 function formatBytes(bytes: number): string {
@@ -48,6 +48,7 @@ export function SettingsPage(): React.JSX.Element {
     deleteWorkspace
   } = useAppStore()
   const t = useI18n()
+  const { tr } = useLang()
   const [nameInput, setNameInput] = useState(settings.institutionName)
   const [savedNotice, setSavedNotice] = useState(false)
 
@@ -98,7 +99,10 @@ export function SettingsPage(): React.JSX.Element {
 
   const handleDeleteWorkspace = async (id: string, name: string): Promise<void> => {
     const confirmed = window.confirm(
-      `Hapus workspace "${name}" beserta file database SQLite-nya secara permanen?`
+      tr(
+        `Hapus workspace "${name}" beserta file database SQLite-nya secara permanen?`,
+        `Permanently delete workspace "${name}" and its SQLite database file?`
+      )
     )
     if (!confirmed) return
     setWsBusy(true)
@@ -334,12 +338,17 @@ export function SettingsPage(): React.JSX.Element {
         <div className="flex items-center gap-2">
           <Layers className="h-4 w-4 text-[var(--la-accent)]" />
           <h2 className="text-sm font-semibold text-[var(--la-ink)]">
-            Multi-Workspace / Proyek Koleksi Terpisah
+            {tr(
+              'Multi-Workspace / Proyek Koleksi Terpisah',
+              'Multi-Workspace / Separate Collection Projects'
+            )}
           </h2>
         </div>
         <p className="mt-1 text-xs text-[var(--la-ink-muted)]">
-          Pisahkan database buku, daftar arsip, dan kamus JRA per unit kerja, cabang perpustakaan,
-          atau proyek pemberkasan tahunan. Pindah workspace cukup 1 klik tanpa restart.
+          {tr(
+            'Pisahkan database buku, daftar arsip, dan kamus JRA per unit kerja, cabang perpustakaan, atau proyek pemberkasan tahunan. Pindah workspace cukup 1 klik tanpa restart.',
+            'Separate book databases, archive registers, and JRA dictionaries per department, library branch, or annual filing project. Switch workspaces in 1 click without restarting.'
+          )}
         </p>
 
         {wsNotice && (
@@ -372,7 +381,7 @@ export function SettingsPage(): React.JSX.Element {
                     <span className="truncate font-semibold text-[var(--la-ink)]">{ws.name}</span>
                     {isActive && (
                       <span className="rounded bg-[var(--la-accent)] px-1.5 py-0.5 text-[9px] font-bold text-white uppercase">
-                        Aktif
+                        {tr('Aktif', 'Active')}
                       </span>
                     )}
                   </div>
@@ -389,7 +398,7 @@ export function SettingsPage(): React.JSX.Element {
                       onClick={() => void switchActiveWorkspace(ws.id)}
                       className="rounded-md border border-[var(--la-border)] bg-[var(--la-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--la-ink)] hover:border-[var(--la-accent)]"
                     >
-                      Aktifkan
+                      {tr('Aktifkan', 'Activate')}
                     </button>
                   )}
                   {ws.id !== 'default' && (
@@ -397,7 +406,7 @@ export function SettingsPage(): React.JSX.Element {
                       type="button"
                       disabled={wsBusy}
                       onClick={() => void handleDeleteWorkspace(ws.id, ws.name)}
-                      title="Hapus workspace"
+                      title={tr('Hapus workspace', 'Delete workspace')}
                       className="rounded-md p-1.5 text-[var(--la-ink-muted)] hover:bg-rose-50 hover:text-rose-600"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -414,14 +423,17 @@ export function SettingsPage(): React.JSX.Element {
             type="text"
             value={wsName}
             onChange={(e) => setWsName(e.target.value)}
-            placeholder="Nama proyek (mis. Arsip Keuangan 2026)"
+            placeholder={tr(
+              'Nama proyek (mis. Arsip Keuangan 2026)',
+              'Project name (e.g., Finance Archives 2026)'
+            )}
             className="la-input rounded-lg px-3 py-2 text-xs sm:col-span-5"
           />
           <input
             type="text"
             value={wsDesc}
             onChange={(e) => setWsDesc(e.target.value)}
-            placeholder="Keterangan singkat (opsional)"
+            placeholder={tr('Keterangan singkat (opsional)', 'Short description (optional)')}
             className="la-input rounded-lg px-3 py-2 text-xs sm:col-span-4"
           />
           <button
@@ -430,7 +442,7 @@ export function SettingsPage(): React.JSX.Element {
             className="la-btn-3d inline-flex items-center justify-center gap-1 rounded-lg bg-[var(--la-ink)] px-3 py-2 text-xs font-semibold text-[var(--la-surface)] disabled:opacity-50 sm:col-span-3"
           >
             <Plus className="h-3.5 w-3.5" />
-            Buat Baru
+            {tr('Buat Baru', 'Create New')}
           </button>
         </form>
       </div>

@@ -239,6 +239,65 @@ function runMigrations(database: Database): void {
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS archive_loans (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      archive_id INTEGER NOT NULL,
+      archive_code_snapshot TEXT DEFAULT '',
+      archive_desc_snapshot TEXT DEFAULT '',
+      box_location_snapshot TEXT DEFAULT '',
+      borrower_name TEXT NOT NULL,
+      borrower_unit TEXT DEFAULT '',
+      borrower_contact TEXT DEFAULT '',
+      purpose TEXT DEFAULT '',
+      loan_date TEXT NOT NULL,
+      due_date TEXT NOT NULL,
+      returned_at TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'borrowed',
+      notes TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS library_members (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      member_code TEXT NOT NULL UNIQUE,
+      full_name TEXT NOT NULL,
+      member_type TEXT DEFAULT 'Umum',
+      department_or_class TEXT DEFAULT '',
+      phone TEXT DEFAULT '',
+      email TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'active',
+      notes TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS library_loans (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      member_id INTEGER NOT NULL,
+      member_code_snapshot TEXT DEFAULT '',
+      member_name_snapshot TEXT DEFAULT '',
+      book_id INTEGER,
+      book_title_snapshot TEXT NOT NULL,
+      book_barcode_snapshot TEXT DEFAULT '',
+      loan_date TEXT NOT NULL,
+      due_date TEXT NOT NULL,
+      returned_at TEXT DEFAULT '',
+      fine_amount INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'borrowed',
+      notes TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      action TEXT NOT NULL,
+      entity_type TEXT NOT NULL DEFAULT 'system',
+      entity_summary TEXT NOT NULL DEFAULT '',
+      actor_name TEXT NOT NULL DEFAULT '',
+      details TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `)
 
   // Safe migration for existing local databases created before custom_metadata existed
@@ -312,6 +371,7 @@ export function getAppSettings(): AppSettings {
   const rawOnboarding = getSettingRow('onboardingCompleted')
   const rawInstalledModules = getSettingRow('installedModules')
   const rawModules = getSettingRow('enabledModules')
+  const rawCirculation = getSettingRow('circulationEnabled')
   const rawTheme = getSettingRow('theme')
   const rawLanguage = getSettingRow('language')
   const rawSidebar = getSettingRow('sidebarCollapsed')
@@ -390,6 +450,10 @@ export function getAppSettings(): AppSettings {
     onboardingCompleted,
     installedModules,
     enabledModules,
+    circulationEnabled:
+      rawCirculation !== null
+        ? rawCirculation === 'true'
+        : DEFAULT_APP_SETTINGS.circulationEnabled,
     theme,
     language,
     sidebarCollapsed:
@@ -430,6 +494,7 @@ export function saveAppSettings(partial: Partial<AppSettings>): AppSettings {
   upsertSettingRow('onboardingCompleted', String(next.onboardingCompleted))
   upsertSettingRow('installedModules', JSON.stringify(next.installedModules))
   upsertSettingRow('enabledModules', JSON.stringify(next.enabledModules))
+  upsertSettingRow('circulationEnabled', String(next.circulationEnabled))
   upsertSettingRow('theme', next.theme)
   upsertSettingRow('language', next.language)
   upsertSettingRow('sidebarCollapsed', String(next.sidebarCollapsed))

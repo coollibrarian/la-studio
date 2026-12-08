@@ -15,6 +15,7 @@ import type { RenamePair, RenamePresetRecord, RenamerFileEntry } from '../../../
 import { IconBatchRename } from '../../components/ui/studio-icons'
 import { useAppStore } from '../../stores/use-app-store'
 import { cn } from '../../utils/cn'
+import { useLang } from '../../utils/i18n'
 import {
   buildRenamePreview,
   PATTERN_TOKENS,
@@ -24,7 +25,42 @@ import {
   type SpaceTransform
 } from '../../utils/renamer-engine'
 
+const TOKEN_LABELS_EN: Record<string, string> = {
+  '{name}': 'Original Name',
+  '{code}': 'Classification Code',
+  '{YYYY}': 'Year (4 digits)',
+  '{MM}': 'Month (01-12)',
+  '{DD}': 'Day (01-31)',
+  '{SEQ3}': '3-digit Seq',
+  '{SEQ4}': '4-digit Seq',
+  '{date}': 'YYYY-MM-DD'
+}
+
+const PRESET_EN: Record<string, { label: string; description: string }> = {
+  'Arsip Instansi / Umum': {
+    label: 'Institutional / General Archive',
+    description: 'Example: 2026_KU_001_CashReport.pdf'
+  },
+  'Scan Surat Urut': {
+    label: 'Sequential Scanned Letters',
+    description: 'Example: SCAN_2026_TU_001.pdf'
+  },
+  'E-Book Perpustakaan': {
+    label: 'Library E-Book',
+    description: 'Example: 813_Laskar_Pelangi.pdf'
+  },
+  'Tanggal + Nomor Urut': {
+    label: 'Date + Sequence Number',
+    description: 'Example: 2026-12-05_001_Document.pdf'
+  },
+  'Rapikan Nama Asli': {
+    label: 'Clean Up Original Name',
+    description: 'Only apply Find/Replace, spacing, and capitalization'
+  }
+}
+
 export function RenamerPage(): React.JSX.Element {
+  const { isEn, tr } = useLang()
   const consumePendingRenamerFiles = useAppStore((s) => s.consumePendingRenamerFiles)
   const [files, setFiles] = useState<RenamerFileEntry[]>([])
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set())
@@ -50,10 +86,12 @@ export function RenamerPage(): React.JSX.Element {
       setSelectedPaths(new Set(incoming.map((f) => f.fullPath)))
       setNotice({
         type: 'success',
-        text: `${incoming.length} file dari PDF Toolkit siap diubah namanya.`
+        text: isEn
+          ? `${incoming.length} file(s) from PDF Toolkit ready to rename.`
+          : `${incoming.length} file dari PDF Toolkit siap diubah namanya.`
       })
     }
-  }, [consumePendingRenamerFiles])
+  }, [consumePendingRenamerFiles, isEn])
 
   const [config, setConfig] = useState<RenamerConfig>({
     pattern: '{year}_{code}_{num}_{name}',
@@ -168,7 +206,13 @@ export function RenamerPage(): React.JSX.Element {
 
   const handleExecuteRename = async (): Promise<void> => {
     if (summary.conflicts > 0 || summary.invalid > 0) {
-      showNotice('error', 'Perbaiki dulu nama file yang bentrok atau tidak valid sebelum rename.')
+      showNotice(
+        'error',
+        tr(
+          'Perbaiki dulu nama file yang bentrok atau tidak valid sebelum rename.',
+          'Resolve conflicting or invalid filenames before renaming.'
+        )
+      )
       return
     }
 
@@ -177,12 +221,18 @@ export function RenamerPage(): React.JSX.Element {
       .map((r) => ({ oldPath: r.entry.fullPath, newPath: r.newFullPath }))
 
     if (pairs.length === 0) {
-      showNotice('error', 'Tidak ada file yang berubah namanya.')
+      showNotice(
+        'error',
+        tr('Tidak ada file yang berubah namanya.', 'No files have changed names.')
+      )
       return
     }
 
     const confirmed = window.confirm(
-      `Terapkan perubahan nama pada ${pairs.length} file sekarang?\n\nKamu tetap bisa menggunakan tombol "Undo Rename Terakhir" jika ingin mengembalikan nama sebelumnya.`
+      tr(
+        `Terapkan perubahan nama pada ${pairs.length} file sekarang?\n\nKamu tetap bisa menggunakan tombol "Undo Rename Terakhir" jika ingin mengembalikan nama sebelumnya.`,
+        `Apply rename to ${pairs.length} file(s) now?\n\nYou can still use the "Undo Last Rename" button if you want to restore the previous names.`
+      )
     )
     if (!confirmed) return
 
@@ -258,7 +308,13 @@ export function RenamerPage(): React.JSX.Element {
         return next
       })
       setLastUndoPairs([])
-      showNotice('success', `Berhasil membatalkan rename untuk ${res.data.count} file.`)
+      showNotice(
+        'success',
+        tr(
+          `Berhasil membatalkan rename untuk ${res.data.count} file.`,
+          `Successfully undid rename for ${res.data.count} file(s).`
+        )
+      )
     } else {
       showNotice('error', res.message)
     }
@@ -289,7 +345,7 @@ export function RenamerPage(): React.JSX.Element {
             className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
           >
             <FolderOpen className="h-3.5 w-3.5" />
-            Pilih Folder
+            {tr('Pilih Folder', 'Select Folder')}
           </button>
 
           <button
@@ -298,7 +354,7 @@ export function RenamerPage(): React.JSX.Element {
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             <FilePlus2 className="h-3.5 w-3.5" />
-            Tambah File
+            {tr('Tambah File', 'Add Files')}
           </button>
 
           {files.length > 0 && (
@@ -312,7 +368,7 @@ export function RenamerPage(): React.JSX.Element {
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Bersihkan
+              {tr('Bersihkan', 'Clear')}
             </button>
           )}
         </div>
@@ -326,7 +382,10 @@ export function RenamerPage(): React.JSX.Element {
               className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Undo Rename Terakhir ({lastUndoPairs.length})
+              {tr(
+                `Undo Rename Terakhir (${lastUndoPairs.length})`,
+                `Undo Last Rename (${lastUndoPairs.length})`
+              )}
             </button>
           )}
 
@@ -339,7 +398,12 @@ export function RenamerPage(): React.JSX.Element {
             className="la-btn-3d inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" />
-            {executing ? 'Memproses...' : `Terapkan Rename (${summary.ready} File)`}
+            {executing
+              ? tr('Memproses...', 'Processing...')
+              : tr(
+                  `Terapkan Rename (${summary.ready} File)`,
+                  `Apply Rename (${summary.ready} Files)`
+                )}
           </button>
         </div>
       </div>
@@ -350,7 +414,7 @@ export function RenamerPage(): React.JSX.Element {
           <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Format Penamaan Kustom
+                {tr('Format Penamaan Kustom', 'Custom Naming Format')}
               </h2>
               <button
                 type="button"
@@ -358,7 +422,7 @@ export function RenamerPage(): React.JSX.Element {
                 className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
               >
                 <BookmarkPlus className="h-3.5 w-3.5" />
-                Simpan Format Ini
+                {tr('Simpan Format Ini', 'Save This Format')}
               </button>
             </div>
 
@@ -372,14 +436,17 @@ export function RenamerPage(): React.JSX.Element {
                   type="text"
                   value={newPatternName}
                   onChange={(e) => setNewPatternName(e.target.value)}
-                  placeholder="Nama format (mis. Scan SK Instansi)"
+                  placeholder={tr(
+                    'Nama format (mis. Scan SK Instansi)',
+                    'Format name (e.g. Institutional Decree Scan)'
+                  )}
                   className="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                 />
                 <button
                   type="submit"
                   className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
                 >
-                  Simpan
+                  {tr('Simpan', 'Save')}
                 </button>
               </form>
             )}
@@ -387,7 +454,7 @@ export function RenamerPage(): React.JSX.Element {
             {/* Quick Preset Dropdown */}
             <div className="mt-3">
               <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                Pilih Preset Pola Cepat
+                {tr('Pilih Preset Pola Cepat', 'Select Quick Pattern Preset')}
               </label>
               <select
                 value=""
@@ -417,9 +484,14 @@ export function RenamerPage(): React.JSX.Element {
                 }}
                 className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
-                <option value="">-- Pilih preset pola tersimpan / bawaan --</option>
+                <option value="">
+                  {tr(
+                    '-- Pilih preset pola tersimpan / bawaan --',
+                    '-- Select saved / built-in pattern preset --'
+                  )}
+                </option>
                 {savedPatterns.length > 0 && (
-                  <optgroup label="Preset Tersimpan (SQLite)">
+                  <optgroup label={tr('Preset Tersimpan (SQLite)', 'Saved Presets (SQLite)')}>
                     {savedPatterns.map((p) => (
                       <option key={`saved-${p.id}`} value={`saved::${p.id}`}>
                         {p.label} — {p.pattern}
@@ -427,10 +499,10 @@ export function RenamerPage(): React.JSX.Element {
                     ))}
                   </optgroup>
                 )}
-                <optgroup label="Preset Bawaan">
+                <optgroup label={tr('Preset Bawaan', 'Built-in Presets')}>
                   {RENAMER_PRESETS.map((p) => (
                     <option key={`builtin-${p.label}`} value={`builtin::${p.label}`}>
-                      {p.label} — {p.pattern}
+                      {isEn ? (PRESET_EN[p.label]?.label ?? p.label) : p.label} — {p.pattern}
                     </option>
                   ))}
                 </optgroup>
@@ -440,13 +512,19 @@ export function RenamerPage(): React.JSX.Element {
             {/* Custom pattern text input */}
             <div className="mt-3">
               <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                Pola Nama File (ketik bebas atau klik token di bawah)
+                {tr(
+                  'Pola Nama File (ketik bebas atau klik token di bawah)',
+                  'Filename Pattern (type freely or click tokens below)'
+                )}
               </label>
               <input
                 type="text"
                 value={config.pattern}
                 onChange={(e) => setConfig((p) => ({ ...p, pattern: e.target.value }))}
-                placeholder="Contoh: {year}_{code}_{num}_{name}"
+                placeholder={tr(
+                  'Contoh: {year}_{code}_{num}_{name}',
+                  'Example: {year}_{code}_{num}_{name}'
+                )}
                 className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900 focus:border-amber-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
@@ -460,7 +538,10 @@ export function RenamerPage(): React.JSX.Element {
                   onClick={() => handleInsertToken(t.token)}
                   className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-[11px] text-slate-700 hover:border-amber-400 hover:bg-amber-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-amber-500"
                 >
-                  + {t.token} <span className="font-sans text-[10px] text-slate-400">({t.label})</span>
+                  + {t.token}{' '}
+                  <span className="font-sans text-[10px] text-slate-400">
+                    ({isEn ? (TOKEN_LABELS_EN[t.token] ?? t.label) : t.label})
+                  </span>
                 </button>
               ))}
             </div>
@@ -468,14 +549,18 @@ export function RenamerPage(): React.JSX.Element {
             {/* Built-in + User Saved Presets */}
             <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
               <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                Preset Cepat & Format Tersimpan
+                {tr('Preset Cepat & Format Tersimpan', 'Quick Presets & Saved Formats')}
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {RENAMER_PRESETS.map((preset) => (
                   <button
                     key={preset.label}
                     type="button"
-                    title={preset.description}
+                    title={
+                      isEn
+                        ? (PRESET_EN[preset.label]?.description ?? preset.description)
+                        : preset.description
+                    }
                     onClick={() =>
                       setConfig((p) => ({
                         ...p,
@@ -485,7 +570,7 @@ export function RenamerPage(): React.JSX.Element {
                     }
                     className="rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                   >
-                    {preset.label}
+                    {isEn ? (PRESET_EN[preset.label]?.label ?? preset.label) : preset.label}
                   </button>
                 ))}
                 {savedPatterns.map((preset) => (
@@ -509,7 +594,7 @@ export function RenamerPage(): React.JSX.Element {
                     <button
                       type="button"
                       onClick={() => void handleDeleteSavedPattern(preset.id)}
-                      title="Hapus format tersimpan"
+                      title={tr('Hapus format tersimpan', 'Delete saved format')}
                       className="text-indigo-400 hover:text-rose-600"
                     >
                       <X className="h-3 w-3" />
@@ -523,7 +608,7 @@ export function RenamerPage(): React.JSX.Element {
             <div className="mt-4 grid grid-cols-3 gap-2.5 border-t border-slate-100 pt-3 dark:border-slate-800">
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                  Isi {'{code}'}
+                  {tr('Isi', 'Value for')} {'{code}'}
                 </label>
                 <input
                   type="text"
@@ -536,7 +621,7 @@ export function RenamerPage(): React.JSX.Element {
 
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                  Mulai {'{num}'}
+                  {tr('Mulai', 'Start')} {'{num}'}
                 </label>
                 <input
                   type="number"
@@ -551,16 +636,16 @@ export function RenamerPage(): React.JSX.Element {
 
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                  Digit {'{num}'}
+                  {tr('Digit', 'Digits')} {'{num}'}
                 </label>
                 <select
                   value={config.padDigits}
                   onChange={(e) => setConfig((p) => ({ ...p, padDigits: Number(e.target.value) }))}
                   className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 >
-                  <option value={2}>2 digit (01)</option>
-                  <option value={3}>3 digit (001)</option>
-                  <option value={4}>4 digit (0001)</option>
+                  <option value={2}>{tr('2 digit (01)', '2 digits (01)')}</option>
+                  <option value={3}>{tr('3 digit (001)', '3 digits (001)')}</option>
+                  <option value={4}>{tr('4 digit (0001)', '4 digits (0001)')}</option>
                 </select>
               </div>
             </div>
@@ -569,33 +654,33 @@ export function RenamerPage(): React.JSX.Element {
             <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-3 dark:border-slate-800">
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                  Cari Teks (Opsional)
+                  {tr('Cari Teks (Opsional)', 'Find Text (Optional)')}
                 </label>
                 <input
                   type="text"
                   value={config.findText}
                   onChange={(e) => setConfig((p) => ({ ...p, findText: e.target.value }))}
-                  placeholder="Contoh: IMG_"
+                  placeholder={tr('Contoh: IMG_', 'Example: IMG_')}
                   className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-amber-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
 
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                  Ganti Dengan
+                  {tr('Ganti Dengan', 'Replace With')}
                 </label>
                 <input
                   type="text"
                   value={config.replaceText}
                   onChange={(e) => setConfig((p) => ({ ...p, replaceText: e.target.value }))}
-                  placeholder="Kosongkan untuk hapus"
+                  placeholder={tr('Kosongkan untuk hapus', 'Leave empty to remove')}
                   className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-amber-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
 
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                  Spasi
+                  {tr('Spasi', 'Spaces')}
                 </label>
                 <select
                   value={config.spaceTransform}
@@ -604,16 +689,20 @@ export function RenamerPage(): React.JSX.Element {
                   }
                   className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 >
-                  <option value="keep">Biarkan spasi</option>
-                  <option value="underscore">Ganti dengan _ (underscore)</option>
-                  <option value="hyphen">Ganti dengan - (strip)</option>
-                  <option value="remove">Hapus semua spasi</option>
+                  <option value="keep">{tr('Biarkan spasi', 'Keep spaces')}</option>
+                  <option value="underscore">
+                    {tr('Ganti dengan _ (underscore)', 'Replace with _ (underscore)')}
+                  </option>
+                  <option value="hyphen">
+                    {tr('Ganti dengan - (strip)', 'Replace with - (hyphen)')}
+                  </option>
+                  <option value="remove">{tr('Hapus semua spasi', 'Remove all spaces')}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                  Kapitalisasi
+                  {tr('Kapitalisasi', 'Capitalization')}
                 </label>
                 <select
                   value={config.caseTransform}
@@ -622,9 +711,9 @@ export function RenamerPage(): React.JSX.Element {
                   }
                   className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 >
-                  <option value="keep">Biarkan asli</option>
-                  <option value="upper">HURUF BESAR SEMUA</option>
-                  <option value="lower">huruf kecil semua</option>
+                  <option value="keep">{tr('Biarkan asli', 'Keep original')}</option>
+                  <option value="upper">{tr('HURUF BESAR SEMUA', 'ALL UPPERCASE')}</option>
+                  <option value="lower">{tr('huruf kecil semua', 'all lowercase')}</option>
                   <option value="title">Title Case</option>
                 </select>
               </div>
@@ -637,16 +726,25 @@ export function RenamerPage(): React.JSX.Element {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
             <div>
               <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Preview Perubahan ({files.length} file)
+                {tr(
+                  `Preview Perubahan (${files.length} file)`,
+                  `Rename Preview (${files.length} files)`
+                )}
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                File asli tidak akan berubah sebelum kamu menekan tombol Terapkan Rename.
+                {tr(
+                  'File asli tidak akan berubah sebelum kamu menekan tombol Terapkan Rename.',
+                  'Original files will not be modified until you click Apply Rename.'
+                )}
               </p>
             </div>
             {(summary.conflicts > 0 || summary.invalid > 0) && (
               <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/70 dark:text-rose-300">
                 <AlertTriangle className="h-3.5 w-3.5" />
-                {summary.conflicts + summary.invalid} bermasalah
+                {tr(
+                  `${summary.conflicts + summary.invalid} bermasalah`,
+                  `${summary.conflicts + summary.invalid} issues`
+                )}
               </span>
             )}
           </div>
@@ -657,11 +755,20 @@ export function RenamerPage(): React.JSX.Element {
                 <IconBatchRename className="h-6 w-6" />
               </div>
               <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
-                Belum ada file yang dipilih
+                {tr('Belum ada file yang dipilih', 'No files selected yet')}
               </h3>
               <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
-                Klik <strong>Pilih Folder</strong> atau <strong>Tambah File</strong> di atas untuk
-                mulai menyusun pola penamaan massal secara aman.
+                {isEn ? (
+                  <>
+                    Click <strong>Select Folder</strong> or <strong>Add Files</strong> above to
+                    safely build a bulk naming pattern.
+                  </>
+                ) : (
+                  <>
+                    Klik <strong>Pilih Folder</strong> atau <strong>Tambah File</strong> di atas
+                    untuk mulai menyusun pola penamaan massal secara aman.
+                  </>
+                )}
               </p>
             </div>
           ) : (
@@ -683,15 +790,31 @@ export function RenamerPage(): React.JSX.Element {
                         className="h-3.5 w-3.5 rounded accent-amber-600"
                       />
                     </th>
-                    <th className="px-3 py-2.5">Nama Asli</th>
+                    <th className="px-3 py-2.5">{tr('Nama Asli', 'Original Name')}</th>
                     <th className="w-6 px-1 py-2.5" />
-                    <th className="px-3 py-2.5">Preview Nama Baru</th>
-                    <th className="px-3 py-2.5 text-right">Status</th>
+                    <th className="px-3 py-2.5">{tr('Preview Nama Baru', 'New Name Preview')}</th>
+                    <th className="px-3 py-2.5 text-right">{tr('Status', 'Status')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                   {previewRows.map((row) => {
                     const checked = selectedPaths.has(row.entry.fullPath)
+                    const statusReason =
+                      row.status === 'ready'
+                        ? tr('Siap diubah', 'Ready to rename')
+                        : row.status === 'unchanged'
+                          ? checked
+                            ? tr('Sama dengan nama asli', 'Same as original name')
+                            : tr('Tidak dicentang', 'Unchecked')
+                          : row.status === 'conflict'
+                            ? tr(
+                                'Bentrok: nama file tujuan duplikat (tambahkan token {num})',
+                                'Conflict: duplicate target filename (add {num} token)'
+                              )
+                            : tr(
+                                'Nama kosong atau mengandung karakter terlarang (\\ / : * ? " < > |)',
+                                'Empty name or contains forbidden characters (\\ / : * ? " < > |)'
+                              )
                     return (
                       <tr
                         key={row.entry.fullPath}
@@ -728,7 +851,7 @@ export function RenamerPage(): React.JSX.Element {
                         </td>
                         <td className="px-3 py-2.5 text-right whitespace-nowrap">
                           <span
-                            title={row.reason}
+                            title={statusReason}
                             className={cn(
                               'inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold',
                               row.status === 'ready' &&
@@ -740,12 +863,12 @@ export function RenamerPage(): React.JSX.Element {
                             )}
                           >
                             {row.status === 'ready'
-                              ? 'Siap'
+                              ? tr('Siap', 'Ready')
                               : row.status === 'unchanged'
-                                ? 'Tetap'
+                                ? tr('Tetap', 'Unchanged')
                                 : row.status === 'conflict'
-                                  ? 'Bentrok'
-                                  : 'Tidak Valid'}
+                                  ? tr('Bentrok', 'Conflict')
+                                  : tr('Tidak Valid', 'Invalid')}
                           </span>
                         </td>
                       </tr>

@@ -19,6 +19,7 @@ import type {
 } from '../../../../shared/types'
 import { useAppStore } from '../../stores/use-app-store'
 import { cn } from '../../utils/cn'
+import { useLang } from '../../utils/i18n'
 import { buildStockOpnameReportPdfHtml } from './stock-opname-report-template'
 
 type FilterTab = 'all' | StockOpnameItemStatus
@@ -63,6 +64,7 @@ function playScanBeep(kind: 'found' | 'already-scanned' | 'unregistered'): void 
 }
 
 export function StockOpnamePage(): React.JSX.Element {
+  const { lang, tr } = useLang()
   const { settings } = useAppStore()
   const [sessions, setSessions] = useState<StockOpnameSession[]>([])
   const [activeSessionId, setActiveSessionId] = useState<number | null>(null)
@@ -152,7 +154,10 @@ export function StockOpnamePage(): React.JSX.Element {
     e.preventDefault()
     const name =
       newSessionName.trim() ||
-      `Stock Opname ${new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}`
+      `${tr('Stock Opname', 'Inventory Audit')} ${new Date().toLocaleDateString(
+        lang === 'en' ? 'en-US' : 'id-ID',
+        { month: 'long', year: 'numeric' }
+      )}`
     setCreatingSession(true)
     const res = await window.laStudio.stockOpname.createSession(name)
     setCreatingSession(false)
@@ -203,7 +208,10 @@ export function StockOpnamePage(): React.JSX.Element {
 
   const handleDeleteSession = async (session: StockOpnameSession): Promise<void> => {
     const confirmed = window.confirm(
-      `Hapus sesi stock opname "${session.name}" beserta seluruh hasil scannya?`
+      tr(
+        `Hapus sesi stock opname "${session.name}" beserta seluruh hasil scannya?`,
+        `Delete inventory audit session "${session.name}" and all its scan results?`
+      )
     )
     if (!confirmed) return
     const res = await window.laStudio.stockOpname.deleteSession(session.id)
@@ -236,7 +244,8 @@ export function StockOpnamePage(): React.JSX.Element {
       officerName: settings.profile.fullName,
       officerRole: settings.profile.roleTitle,
       officerId: settings.profile.employeeId,
-      city: settings.profile.city
+      city: settings.profile.city,
+      language: lang
     })
     const dateStamp = new Date().toISOString().slice(0, 10)
     const res = await window.laStudio.system.exportPdf({
@@ -286,7 +295,8 @@ export function StockOpnamePage(): React.JSX.Element {
             >
               {sessions.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name} ({s.foundCount + s.damagedCount}/{s.totalBooks} discan)
+                  {s.name} ({s.foundCount + s.damagedCount}/{s.totalBooks}{' '}
+                  {tr('discan', 'scanned')})
                 </option>
               ))}
             </select>
@@ -295,7 +305,7 @@ export function StockOpnamePage(): React.JSX.Element {
             <button
               type="button"
               onClick={() => void handleDeleteSession(activeSession)}
-              title="Hapus sesi ini"
+              title={tr('Hapus sesi ini', 'Delete this session')}
               className="rounded-lg border border-[var(--la-border)] p-2 text-[var(--la-ink-muted)] hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -308,7 +318,10 @@ export function StockOpnamePage(): React.JSX.Element {
             type="text"
             value={newSessionName}
             onChange={(e) => setNewSessionName(e.target.value)}
-            placeholder="Nama sesi baru (mis. Inventarisasi Semester Genap 2026)"
+            placeholder={tr(
+              'Nama sesi baru (mis. Inventarisasi Semester Genap 2026)',
+              'New session name (e.g., Spring 2026 Inventory Audit)'
+            )}
             className="la-input w-64 rounded-lg px-3 py-2 text-xs sm:w-72"
           />
           <button
@@ -317,7 +330,7 @@ export function StockOpnamePage(): React.JSX.Element {
             className="la-btn-3d inline-flex items-center gap-1.5 rounded-lg bg-[var(--la-ink)] px-3.5 py-2 text-xs font-semibold text-[var(--la-surface)] disabled:opacity-50"
           >
             <Plus className="h-3.5 w-3.5" />
-            {creatingSession ? 'Membuat...' : 'Sesi Baru'}
+            {creatingSession ? tr('Membuat...', 'Creating...') : tr('Sesi Baru', 'New Session')}
           </button>
         </form>
       </div>
@@ -328,11 +341,13 @@ export function StockOpnamePage(): React.JSX.Element {
             <ClipboardCheck className="h-6 w-6" />
           </div>
           <h3 className="mt-3 text-sm font-semibold text-[var(--la-ink)]">
-            Belum ada sesi Stock Opname
+            {tr('Belum ada sesi Stock Opname', 'No Inventory Audit sessions yet')}
           </h3>
           <p className="mt-1 max-w-md text-xs text-[var(--la-ink-muted)]">
-            Buat sesi inventarisasi baru di atas untuk menyalin daftar katalog lokal dan mulai scan
-            barcode buku di rak. Sesi tersimpan di SQLite dan bisa dijeda kapan saja.
+            {tr(
+              'Buat sesi inventarisasi baru di atas untuk menyalin daftar katalog lokal dan mulai scan barcode buku di rak. Sesi tersimpan di SQLite dan bisa dijeda kapan saja.',
+              'Create a new inventory audit session above to snapshot your local catalog and start scanning shelf barcodes. Sessions are saved in SQLite and can be paused anytime.'
+            )}
           </p>
         </div>
       ) : activeSession ? (
@@ -346,7 +361,10 @@ export function StockOpnamePage(): React.JSX.Element {
               <div className="flex items-center gap-2">
                 <ScanBarcode className="h-4 w-4 text-[var(--la-library)]" />
                 <span className="text-xs font-semibold text-[var(--la-ink)]">
-                  Scan Barcode Buku di Rak (Tekan Enter / USB Scanner)
+                  {tr(
+                    'Scan Barcode Buku di Rak (Tekan Enter / USB Scanner)',
+                    'Scan Shelf Book Barcode (Press Enter / USB Scanner)'
+                  )}
                 </span>
               </div>
               <div className="flex items-center gap-3 text-xs">
@@ -357,7 +375,7 @@ export function StockOpnamePage(): React.JSX.Element {
                     onChange={(e) => setMarkDamagedMode(e.target.checked)}
                     className="h-3.5 w-3.5 rounded accent-amber-600"
                   />
-                  <span>Tandai Rusak saat Scan</span>
+                  <span>{tr('Tandai Rusak saat Scan', 'Mark Damaged on Scan')}</span>
                 </label>
                 <button
                   type="button"
@@ -365,7 +383,7 @@ export function StockOpnamePage(): React.JSX.Element {
                   className="inline-flex items-center gap-1 rounded-md border border-[var(--la-border)] bg-[var(--la-surface)] px-2 py-1 text-[11px] text-[var(--la-ink-secondary)]"
                 >
                   {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-                  {soundEnabled ? 'Suara Aktif' : 'Bisu'}
+                  {soundEnabled ? tr('Suara Aktif', 'Sound On') : tr('Bisu', 'Muted')}
                 </button>
               </div>
             </div>
@@ -376,14 +394,17 @@ export function StockOpnamePage(): React.JSX.Element {
                 type="text"
                 value={scanInput}
                 onChange={(e) => setScanInput(e.target.value)}
-                placeholder="Arahkan kursor ke sini lalu scan kode barcode atau ISBN..."
+                placeholder={tr(
+                  'Arahkan kursor ke sini lalu scan kode barcode atau ISBN...',
+                  'Focus here and scan barcode or ISBN...'
+                )}
                 className="la-input flex-1 rounded-lg bg-[var(--la-surface)] px-3.5 py-2.5 font-mono text-sm font-semibold"
               />
               <button
                 type="submit"
                 className="la-btn-3d rounded-lg bg-[var(--la-library)] px-4 py-2 text-xs font-semibold text-white"
               >
-                Cek Barcode
+                {tr('Cek Barcode', 'Check Barcode')}
               </button>
             </div>
 
@@ -412,8 +433,10 @@ export function StockOpnamePage(): React.JSX.Element {
             <div className="mt-3">
               <div className="flex items-center justify-between text-[11px] text-[var(--la-ink-muted)]">
                 <span>
-                  Progres Inventarisasi: <strong>{activeSession.foundCount + activeSession.damagedCount}</strong> dari{' '}
-                  <strong>{activeSession.totalBooks}</strong> koleksi terverifikasi
+                  {tr('Progres Inventarisasi:', 'Audit Progress:')}{' '}
+                  <strong>{activeSession.foundCount + activeSession.damagedCount}</strong>{' '}
+                  {tr('dari', 'of')} <strong>{activeSession.totalBooks}</strong>{' '}
+                  {tr('koleksi terverifikasi', 'items verified')}
                 </span>
                 <span className="font-mono font-bold text-[var(--la-library)]">{progressPct}%</span>
               </div>
@@ -430,11 +453,11 @@ export function StockOpnamePage(): React.JSX.Element {
           <div className="la-panel grid divide-y divide-[var(--la-border)] overflow-hidden rounded-xl sm:grid-cols-5 sm:divide-x sm:divide-y-0">
             {(
               [
-                { id: 'all', label: 'Semua Item', count: items.length, color: 'text-[var(--la-ink)]' },
-                { id: 'found', label: 'Ada di Rak', count: activeSession.foundCount, color: 'text-emerald-600 dark:text-emerald-400' },
-                { id: 'missing', label: 'Belum / Hilang', count: activeSession.missingCount, color: 'text-rose-600 dark:text-rose-400' },
-                { id: 'damaged', label: 'Rusak', count: activeSession.damagedCount, color: 'text-amber-600 dark:text-amber-400' },
-                { id: 'unregistered', label: 'Tdk Terdaftar', count: activeSession.unregisteredCount, color: 'text-indigo-600 dark:text-indigo-400' }
+                { id: 'all', label: tr('Semua Item', 'All Items'), count: items.length, color: 'text-[var(--la-ink)]' },
+                { id: 'found', label: tr('Ada di Rak', 'Found'), count: activeSession.foundCount, color: 'text-emerald-600 dark:text-emerald-400' },
+                { id: 'missing', label: tr('Belum / Hilang', 'Missing'), count: activeSession.missingCount, color: 'text-rose-600 dark:text-rose-400' },
+                { id: 'damaged', label: tr('Rusak', 'Damaged'), count: activeSession.damagedCount, color: 'text-amber-600 dark:text-amber-400' },
+                { id: 'unregistered', label: tr('Tdk Terdaftar', 'Unregistered'), count: activeSession.unregisteredCount, color: 'text-indigo-600 dark:text-indigo-400' }
               ] as const
             ).map((card) => (
               <button
@@ -464,7 +487,10 @@ export function StockOpnamePage(): React.JSX.Element {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari barcode, nomor panggil, atau judul..."
+                placeholder={tr(
+                  'Cari barcode, nomor panggil, atau judul...',
+                  'Search barcode, call number, or title...'
+                )}
                 className="la-input w-full rounded-lg py-2 pr-3 pl-9 text-xs"
               />
             </div>
@@ -477,7 +503,9 @@ export function StockOpnamePage(): React.JSX.Element {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] hover:text-[var(--la-ink)] disabled:opacity-50"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5 text-[var(--la-archives)]" />
-                {exportingCsv ? 'Mengekspor...' : 'Ekspor Laporan CSV'}
+                {exportingCsv
+                  ? tr('Mengekspor...', 'Exporting...')
+                  : tr('Ekspor Laporan CSV', 'Export CSV Report')}
               </button>
               <button
                 type="button"
@@ -486,7 +514,9 @@ export function StockOpnamePage(): React.JSX.Element {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] hover:text-[var(--la-ink)] disabled:opacity-50"
               >
                 <FileText className="h-3.5 w-3.5 text-[var(--la-danger)]" />
-                {exportingPdf ? 'Membuat PDF...' : 'Berita Acara PDF (A4)'}
+                {exportingPdf
+                  ? tr('Membuat PDF...', 'Generating PDF...')
+                  : tr('Berita Acara PDF (A4)', 'Audit Report PDF (A4)')}
               </button>
             </div>
           </div>
@@ -498,9 +528,13 @@ export function StockOpnamePage(): React.JSX.Element {
                 <thead className="sticky top-0 bg-[var(--la-surface-subtle)]">
                   <tr className="border-b border-[var(--la-border)] text-[11px] font-semibold tracking-wider text-[var(--la-ink-muted)] uppercase">
                     <th className="px-4 py-3">Barcode</th>
-                    <th className="px-4 py-3">Judul & Nomor Panggil</th>
+                    <th className="px-4 py-3">
+                      {tr('Judul & Nomor Panggil', 'Title & Call Number')}
+                    </th>
                     <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Ubah Status Cepat</th>
+                    <th className="px-4 py-3 text-right">
+                      {tr('Ubah Status Cepat', 'Quick Status Update')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--la-border)]">
@@ -534,12 +568,12 @@ export function StockOpnamePage(): React.JSX.Element {
                           )}
                         >
                           {item.status === 'found'
-                            ? 'Ada di Rak'
+                            ? tr('Ada di Rak', 'Found')
                             : item.status === 'damaged'
-                              ? 'Rusak'
+                              ? tr('Rusak', 'Damaged')
                               : item.status === 'unregistered'
-                                ? 'Tidak Terdaftar'
-                                : 'Belum Discan'}
+                                ? tr('Tidak Terdaftar', 'Unregistered')
+                                : tr('Belum Discan', 'Missing')}
                         </span>
                       </td>
                       <td className="px-4 py-2.5 text-right whitespace-nowrap">
@@ -550,21 +584,21 @@ export function StockOpnamePage(): React.JSX.Element {
                               onClick={() => void handleManualStatusChange(item.id, 'found')}
                               className="rounded border border-[var(--la-border)] px-2 py-0.5 text-[10px] font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
                             >
-                              Ada
+                              {tr('Ada', 'Found')}
                             </button>
                             <button
                               type="button"
                               onClick={() => void handleManualStatusChange(item.id, 'damaged')}
                               className="rounded border border-[var(--la-border)] px-2 py-0.5 text-[10px] font-medium text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/40"
                             >
-                              Rusak
+                              {tr('Rusak', 'Damaged')}
                             </button>
                             <button
                               type="button"
                               onClick={() => void handleManualStatusChange(item.id, 'missing')}
                               className="rounded border border-[var(--la-border)] px-2 py-0.5 text-[10px] font-medium text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
                             >
-                              Hilang
+                              {tr('Hilang', 'Missing')}
                             </button>
                           </div>
                         )}
@@ -574,7 +608,10 @@ export function StockOpnamePage(): React.JSX.Element {
                   {filteredItems.length === 0 && (
                     <tr>
                       <td colSpan={4} className="px-4 py-10 text-center text-xs text-[var(--la-ink-muted)]">
-                        Tidak ada item yang cocok dengan filter ini.
+                        {tr(
+                          'Tidak ada item yang cocok dengan filter ini.',
+                          'No items match this filter.'
+                        )}
                       </td>
                     </tr>
                   )}

@@ -1,4 +1,7 @@
+import type { AppLanguage } from '../../../../shared/types'
+import { pickLang } from '../../utils/i18n'
 import { buildQrCodeSvgString } from '../../utils/qr-svg'
+import { formatFinalAction } from './archive-report-template'
 
 export interface PrintableBoxLabel {
   id: string
@@ -31,64 +34,73 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;')
 }
 
-export function buildBoxQrPayload(box: PrintableBoxLabel): string {
+export function buildBoxQrPayload(box: PrintableBoxLabel, language: AppLanguage = 'id'): string {
+  const t = (id: string, en: string): string => pickLang(language, id, en)
   return [
-    `BOKS:${box.boxNumber || '-'}`,
-    `RAK:${box.rackLocation || '-'}`,
-    `KODE:${box.classificationCodes || '-'}`,
-    `THN:${box.yearRange || '-'}`,
-    `ISI:${box.itemCount} berkas`
+    `${t('BOKS', 'BOX')}:${box.boxNumber || '-'}`,
+    `${t('RAK', 'RACK')}:${box.rackLocation || '-'}`,
+    `${t('KODE', 'CODE')}:${box.classificationCodes || '-'}`,
+    `${t('THN', 'YR')}:${box.yearRange || '-'}`,
+    `${t('ISI', 'QTY')}:${box.itemCount} ${t('berkas', box.itemCount === 1 ? 'file' : 'files')}`
   ].join(' | ')
 }
 
-export function buildFolderQrPayload(folder: PrintableFolderLabel): string {
+export function buildFolderQrPayload(
+  folder: PrintableFolderLabel,
+  language: AppLanguage = 'id'
+): string {
+  const t = (id: string, en: string): string => pickLang(language, id, en)
   return [
-    `BERKAS:${folder.archiveCode || '-'}`,
-    `KODE:${folder.classificationCode || '-'}`,
-    `THN:${folder.year}`,
-    `LOK:${folder.location || '-'}`,
-    `JRA:${folder.finalAction}`
+    `${t('BERKAS', 'FILE')}:${folder.archiveCode || '-'}`,
+    `${t('KODE', 'CODE')}:${folder.classificationCode || '-'}`,
+    `${t('THN', 'YR')}:${folder.year}`,
+    `${t('LOK', 'LOC')}:${folder.location || '-'}`,
+    `JRA:${formatFinalAction(folder.finalAction, language)}`
   ].join(' | ')
 }
 
 export function buildBoxLabelsPdfHtml(
   boxes: PrintableBoxLabel[],
   institutionName: string,
-  includeQrCode = false
+  includeQrCode = false,
+  language: AppLanguage = 'id'
 ): string {
-  const headerOrg = institutionName.trim() || 'UNIT KEARSIPAN'
+  const t = (id: string, en: string): string => pickLang(language, id, en)
+  const headerOrg = institutionName.trim() || t('UNIT KEARSIPAN', 'RECORDS UNIT')
 
   const cardsHtml = boxes
     .map((box) => {
-      const qrSvg = includeQrCode ? buildQrCodeSvgString(buildBoxQrPayload(box), 78) : ''
+      const qrSvg = includeQrCode
+        ? buildQrCodeSvgString(buildBoxQrPayload(box, language), 78)
+        : ''
       return `
       <div class="box-card">
         <div class="box-header">
           <div class="org">${escapeHtml(headerOrg)}</div>
-          <div class="unit">${escapeHtml(box.unitName || 'ARSIP INAKTIF / AKTIF')}</div>
+          <div class="unit">${escapeHtml(box.unitName || t('ARSIP INAKTIF / AKTIF', 'ACTIVE / INACTIVE RECORDS'))}</div>
         </div>
         <div class="box-body">
           <div class="box-number-col">
-            <div class="label-small">NOMOR BOKS</div>
+            <div class="label-small">${t('NOMOR BOKS', 'BOX NUMBER')}</div>
             <div class="box-number">${escapeHtml(box.boxNumber || '—')}</div>
-            <div class="rack-tag">RAK: ${escapeHtml(box.rackLocation || '—')}</div>
+            <div class="rack-tag">${t('RAK', 'RACK')}: ${escapeHtml(box.rackLocation || '—')}</div>
           </div>
           <div class="box-meta-col">
             <div class="meta-row">
-              <span class="meta-key">Kurun Waktu</span>
+              <span class="meta-key">${t('Kurun Waktu', 'Time Span')}</span>
               <span class="meta-val">${escapeHtml(box.yearRange || '—')}</span>
             </div>
             <div class="meta-row">
-              <span class="meta-key">Kode Klasifikasi</span>
+              <span class="meta-key">${t('Kode Klasifikasi', 'Classification Code')}</span>
               <span class="meta-val mono">${escapeHtml(box.classificationCodes || '—')}</span>
             </div>
             <div class="meta-row">
-              <span class="meta-key">Nomor Berkas</span>
+              <span class="meta-key">${t('Nomor Berkas', 'File Number')}</span>
               <span class="meta-val mono">${escapeHtml(box.archiveRange || '—')}</span>
             </div>
             <div class="meta-row">
-              <span class="meta-key">Jumlah Isi</span>
-              <span class="meta-val">${box.itemCount} berkas</span>
+              <span class="meta-key">${t('Jumlah Isi', 'Total Contents')}</span>
+              <span class="meta-val">${box.itemCount} ${t('berkas', box.itemCount === 1 ? 'file' : 'files')}</span>
             </div>
             ${
               box.summaryNote
@@ -108,10 +120,10 @@ export function buildBoxLabelsPdfHtml(
     .join('')
 
   return `<!doctype html>
-<html lang="id">
+<html lang="${language}">
 <head>
   <meta charset="UTF-8" />
-  <title>Label Boks Arsip — LA Studio</title>
+  <title>${t('Label Boks Arsip', 'Archive Box Labels')} — LA Studio</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -255,25 +267,29 @@ export function buildBoxLabelsPdfHtml(
 export function buildFolderLabelsPdfHtml(
   folders: PrintableFolderLabel[],
   institutionName: string,
-  includeQrCode = false
+  includeQrCode = false,
+  language: AppLanguage = 'id'
 ): string {
-  const headerOrg = institutionName.trim() || 'UNIT KEARSIPAN'
+  const t = (id: string, en: string): string => pickLang(language, id, en)
+  const headerOrg = institutionName.trim() || t('UNIT KEARSIPAN', 'RECORDS UNIT')
 
   const cardsHtml = folders
     .map((folder) => {
-      const qrSvg = includeQrCode ? buildQrCodeSvgString(buildFolderQrPayload(folder), 56) : ''
+      const qrSvg = includeQrCode
+        ? buildQrCodeSvgString(buildFolderQrPayload(folder, language), 56)
+        : ''
       return `
       <div class="folder-card">
         <div class="folder-main">
           <div class="folder-top">
-            <span class="code-pill">${escapeHtml(folder.classificationCode || 'UMUM')}</span>
+            <span class="code-pill">${escapeHtml(folder.classificationCode || t('UMUM', 'GENERAL'))}</span>
             <span class="archive-no">${escapeHtml(folder.archiveCode || '—')}</span>
             <span class="year-pill">${folder.year}</span>
           </div>
           <div class="folder-desc">${escapeHtml(folder.description)}</div>
           <div class="folder-foot">
             <span>${escapeHtml(headerOrg)}</span>
-            <span>${escapeHtml(folder.location || '—')} • ${escapeHtml(folder.finalAction)}</span>
+            <span>${escapeHtml(folder.location || '—')} • ${escapeHtml(formatFinalAction(folder.finalAction, language))}</span>
           </div>
         </div>
         ${includeQrCode ? `<div class="folder-qr">${qrSvg}</div>` : ''}
@@ -283,10 +299,10 @@ export function buildFolderLabelsPdfHtml(
     .join('')
 
   return `<!doctype html>
-<html lang="id">
+<html lang="${language}">
 <head>
   <meta charset="UTF-8" />
-  <title>Label Map Arsip — LA Studio</title>
+  <title>${t('Label Map Arsip', 'Archive Folder Labels')} — LA Studio</title>
   <style>
     * { box-sizing: border-box; }
     body {

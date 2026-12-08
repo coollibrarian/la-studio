@@ -15,6 +15,7 @@ import type {
 } from '../../../../shared/types'
 import { cn } from '../../utils/cn'
 import { generateCallNumber, generateDefaultBarcode } from '../../utils/ddc-helper'
+import { useLang } from '../../utils/i18n'
 
 interface BatchIsbnModalProps {
   open: boolean
@@ -45,6 +46,7 @@ export function BatchIsbnModal({
   onClose,
   onSaved
 }: BatchIsbnModalProps): React.JSX.Element | null {
+  const { tr } = useLang()
   const [inputMode, setInputMode] = useState<InputMode>('scanner')
   const [scannerInput, setScannerInput] = useState('')
   const [pasteText, setPasteText] = useState('')
@@ -111,16 +113,31 @@ export function BatchIsbnModal({
     if (!clean) return
 
     if (scannedList.includes(clean)) {
-      setLastScanFeedback(`ISBN ${clean} sudah ada dalam daftar antrean.`)
+      setLastScanFeedback(
+        tr(
+          `ISBN ${clean} sudah ada dalam daftar antrean.`,
+          `ISBN ${clean} is already in the queue.`
+        )
+      )
       return
     }
     setScannedList((prev) => [...prev, clean])
-    setLastScanFeedback(`Ditambahkan: ${clean} (Total ${scannedList.length + 1} ISBN)`)
+    setLastScanFeedback(
+      tr(
+        `Ditambahkan: ${clean} (Total ${scannedList.length + 1} ISBN)`,
+        `Added: ${clean} (Total ${scannedList.length + 1} ISBNs)`
+      )
+    )
   }
 
   const handleStartLookup = async (): Promise<void> => {
     if (queuedIsbns.length === 0) {
-      setErrorText('Masukkan atau scan minimal 1 ISBN terlebih dahulu.')
+      setErrorText(
+        tr(
+          'Masukkan atau scan minimal 1 ISBN terlebih dahulu.',
+          'Enter or scan at least 1 ISBN first.'
+        )
+      )
       return
     }
 
@@ -174,7 +191,12 @@ export function BatchIsbnModal({
 
   const handleSaveAll = async (): Promise<void> => {
     if (readyRows.length === 0) {
-      setErrorText('Belum ada baris yang memiliki Judul Buku. Lengkapi judul terlebih dahulu.')
+      setErrorText(
+        tr(
+          'Belum ada baris yang memiliki Judul Buku. Lengkapi judul terlebih dahulu.',
+          'No rows have a Book Title yet. Please fill in titles first.'
+        )
+      )
       return
     }
 
@@ -223,11 +245,16 @@ export function BatchIsbnModal({
             </div>
             <div>
               <h2 className="text-[15px] font-semibold text-[var(--la-ink)]">
-                Tambah Massal — Batch ISBN & USB Barcode Scanner
+                {tr(
+                  'Tambah Massal — Batch ISBN & USB Barcode Scanner',
+                  'Bulk Add — Batch ISBN & USB Barcode Scanner'
+                )}
               </h2>
               <p className="text-xs text-[var(--la-ink-muted)]">
-                Scan beruntun 20–50 buku dengan USB scanner atau paste daftar ISBN sekaligus untuk
-                tarik metadata otomatis.
+                {tr(
+                  'Scan beruntun 20–50 buku dengan USB scanner atau paste daftar ISBN sekaligus untuk tarik metadata otomatis.',
+                  'Continuously scan 20–50 books with a USB scanner or paste a list of ISBNs to auto-fetch metadata.'
+                )}
               </p>
             </div>
           </div>
@@ -235,7 +262,7 @@ export function BatchIsbnModal({
             type="button"
             disabled={fetching || saving}
             onClick={onClose}
-            aria-label="Tutup"
+            aria-label={tr('Tutup', 'Close')}
             className="rounded-lg p-1.5 text-[var(--la-ink-muted)] hover:bg-[var(--la-surface-subtle)] hover:text-[var(--la-ink)] disabled:opacity-50"
           >
             <X className="h-4 w-4" />
@@ -259,7 +286,7 @@ export function BatchIsbnModal({
                 )}
               >
                 <ScanBarcode className="h-3.5 w-3.5 text-[var(--la-library)]" />
-                Mode USB Barcode Scanner ({scannedList.length})
+                {tr('Mode USB Barcode Scanner', 'USB Barcode Scanner Mode')} ({scannedList.length})
               </button>
               <button
                 type="button"
@@ -273,7 +300,7 @@ export function BatchIsbnModal({
                 )}
               >
                 <ClipboardList className="h-3.5 w-3.5 text-[var(--la-library)]" />
-                Paste Daftar ISBN ({parsedPasteIsbns.length})
+                {tr('Paste Daftar ISBN', 'Paste ISBN List')} ({parsedPasteIsbns.length})
               </button>
             </div>
 
@@ -289,8 +316,14 @@ export function BatchIsbnModal({
                 <Search className="h-3.5 w-3.5" />
               )}
               {fetching
-                ? `Mencari (${progress.completed}/${progress.total})...`
-                : `Cari Metadata (${queuedIsbns.length} ISBN)`}
+                ? tr(
+                    `Mencari (${progress.completed}/${progress.total})...`,
+                    `Looking up (${progress.completed}/${progress.total})...`
+                  )
+                : tr(
+                    `Cari Metadata (${queuedIsbns.length} ISBN)`,
+                    `Fetch Metadata (${queuedIsbns.length} ISBNs)`
+                  )}
             </button>
           </div>
 
@@ -298,7 +331,10 @@ export function BatchIsbnModal({
           {inputMode === 'scanner' ? (
             <div className="rounded-xl border border-[var(--la-border)] bg-[var(--la-library-soft)]/50 p-4">
               <label className="block text-xs font-semibold text-[var(--la-library)]">
-                Arahkan kursor di bawah lalu tembak barcode ISBN (otomatis Enter)
+                {tr(
+                  'Arahkan kursor di bawah lalu tembak barcode ISBN (otomatis Enter)',
+                  'Place cursor below and scan ISBN barcode (auto-Enter)'
+                )}
               </label>
               <div className="mt-2 flex gap-2">
                 <input
@@ -308,7 +344,10 @@ export function BatchIsbnModal({
                   value={scannerInput}
                   onChange={(e) => setScannerInput(e.target.value)}
                   onKeyDown={handleScannerKeyDown}
-                  placeholder="Scan barcode ISBN 10 / 13 digit lalu tekan Enter..."
+                  placeholder={tr(
+                    'Scan barcode ISBN 10 / 13 digit lalu tekan Enter...',
+                    'Scan 10 / 13-digit ISBN barcode then press Enter...'
+                  )}
                   className="la-input flex-1 rounded-lg bg-[var(--la-surface)] px-3 py-2.5 font-mono text-sm"
                 />
                 {scannedList.length > 0 && (
@@ -321,7 +360,7 @@ export function BatchIsbnModal({
                     }}
                     className="rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] hover:text-rose-600"
                   >
-                    Bersihkan
+                    {tr('Bersihkan', 'Clear')}
                   </button>
                 )}
               </div>
@@ -354,7 +393,10 @@ export function BatchIsbnModal({
           ) : (
             <div className="rounded-xl border border-[var(--la-border)] bg-[var(--la-surface-subtle)] p-4">
               <label className="block text-xs font-semibold text-[var(--la-ink)]">
-                Paste daftar ISBN (satu ISBN per baris, atau pisahkan dengan koma)
+                {tr(
+                  'Paste daftar ISBN (satu ISBN per baris, atau pisahkan dengan koma)',
+                  'Paste ISBN list (one ISBN per line, or comma-separated)'
+                )}
               </label>
               <textarea
                 rows={4}
@@ -372,7 +414,8 @@ export function BatchIsbnModal({
             <div className="rounded-xl border border-[var(--la-border)] bg-[var(--la-surface-subtle)] p-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-[var(--la-ink)]">
-                  Mengambil metadata ISBN: <strong className="font-mono">{progress.current}</strong>
+                  {tr('Mengambil metadata ISBN:', 'Fetching ISBN metadata:')}{' '}
+                  <strong className="font-mono">{progress.current}</strong>
                 </span>
                 <span className="font-mono font-semibold text-[var(--la-library)] tabular-nums">
                   {progress.completed} / {progress.total} ({progressPct}%)
@@ -394,26 +437,30 @@ export function BatchIsbnModal({
                 <div className="flex flex-wrap items-center gap-3 text-xs">
                   <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Siap Simpan: {readyRows.length}
+                    {tr('Siap Simpan:', 'Ready to Save:')} {readyRows.length}
                   </span>
                   {missingTitleCount > 0 && (
                     <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
                       <AlertTriangle className="h-3.5 w-3.5" />
-                      Perlu Lengkapi Manual: {missingTitleCount}
+                      {tr('Perlu Lengkapi Manual:', 'Needs Manual Entry:')} {missingTitleCount}
                     </span>
                   )}
                 </div>
 
                 <div className="flex items-center gap-2 text-xs">
-                  <span className="text-[var(--la-ink-muted)]">Jika ISBN sudah ada:</span>
+                  <span className="text-[var(--la-ink-muted)]">
+                    {tr('Jika ISBN sudah ada:', 'If ISBN already exists:')}
+                  </span>
                   <select
                     value={duplicateMode}
                     onChange={(e) => setDuplicateMode(e.target.value as BatchDuplicateMode)}
                     className="la-input rounded-lg px-2.5 py-1 text-xs"
                   >
-                    <option value="increment-copies">Tambah Eksemplar (+copies)</option>
-                    <option value="skip">Lewati Duplikat</option>
-                    <option value="allow">Tetap Simpan Baru</option>
+                    <option value="increment-copies">
+                      {tr('Tambah Eksemplar (+copies)', 'Increment Copies (+copies)')}
+                    </option>
+                    <option value="skip">{tr('Lewati Duplikat', 'Skip Duplicates')}</option>
+                    <option value="allow">{tr('Tetap Simpan Baru', 'Save as New Anyway')}</option>
                   </select>
                 </div>
               </div>
@@ -422,12 +469,12 @@ export function BatchIsbnModal({
                 <table className="w-full border-collapse text-left text-[11px]">
                   <thead className="sticky top-0 bg-[var(--la-surface-subtle)]">
                     <tr className="border-b border-[var(--la-border)] text-[10px] font-semibold tracking-wider text-[var(--la-ink-muted)] uppercase">
-                      <th className="px-2.5 py-2">ISBN & Status</th>
-                      <th className="px-2.5 py-2">Judul Buku *</th>
-                      <th className="px-2.5 py-2">Pengarang</th>
-                      <th className="px-2.5 py-2">Penerbit / Thn</th>
+                      <th className="px-2.5 py-2">{tr('ISBN & Status', 'ISBN & Status')}</th>
+                      <th className="px-2.5 py-2">{tr('Judul Buku *', 'Book Title *')}</th>
+                      <th className="px-2.5 py-2">{tr('Pengarang', 'Author')}</th>
+                      <th className="px-2.5 py-2">{tr('Penerbit / Thn', 'Publisher / Year')}</th>
                       <th className="w-20 px-2.5 py-2">DDC</th>
-                      <th className="w-16 px-2.5 py-2 text-center">Eks</th>
+                      <th className="w-16 px-2.5 py-2 text-center">{tr('Eks', 'Copies')}</th>
                       <th className="w-8 px-2 py-2" />
                     </tr>
                   </thead>
@@ -450,11 +497,13 @@ export function BatchIsbnModal({
                                   : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                               )}
                             >
-                              {row.title.trim() ? 'Siap Simpan' : 'Lengkapi Manual'}
+                              {row.title.trim()
+                                ? tr('Siap Simpan', 'Ready to Save')
+                                : tr('Lengkapi Manual', 'Fill Manually')}
                             </span>
                             {row.existsInCatalog && (
                               <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
-                                Sudah Ada
+                                {tr('Sudah Ada', 'Already Exists')}
                               </span>
                             )}
                           </div>
@@ -464,7 +513,7 @@ export function BatchIsbnModal({
                             type="text"
                             value={row.title}
                             onChange={(e) => updateRowField(idx, 'title', e.target.value)}
-                            placeholder="Isi judul buku..."
+                            placeholder={tr('Isi judul buku...', 'Enter book title...')}
                             className="la-input w-48 rounded px-2 py-1 text-xs"
                           />
                         </td>
@@ -473,7 +522,7 @@ export function BatchIsbnModal({
                             type="text"
                             value={row.author}
                             onChange={(e) => updateRowField(idx, 'author', e.target.value)}
-                            placeholder="Pengarang"
+                            placeholder={tr('Pengarang', 'Author')}
                             className="la-input w-36 rounded px-2 py-1 text-xs"
                           />
                         </td>
@@ -483,14 +532,14 @@ export function BatchIsbnModal({
                               type="text"
                               value={row.publisher}
                               onChange={(e) => updateRowField(idx, 'publisher', e.target.value)}
-                              placeholder="Penerbit"
+                              placeholder={tr('Penerbit', 'Publisher')}
                               className="la-input w-28 rounded px-2 py-1 text-xs"
                             />
                             <input
                               type="text"
                               value={row.publishYear}
                               onChange={(e) => updateRowField(idx, 'publishYear', e.target.value)}
-                              placeholder="Thn"
+                              placeholder={tr('Thn', 'Year')}
                               className="la-input w-14 rounded px-1.5 py-1 text-xs"
                             />
                           </div>
@@ -519,7 +568,7 @@ export function BatchIsbnModal({
                           <button
                             type="button"
                             onClick={() => removeRow(idx)}
-                            title="Hapus baris"
+                            title={tr('Hapus baris', 'Remove row')}
                             className="rounded p-1 text-[var(--la-ink-muted)] hover:bg-rose-50 hover:text-rose-600"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -543,7 +592,10 @@ export function BatchIsbnModal({
         {/* Footer */}
         <div className="flex items-center justify-between border-t border-[var(--la-border)] px-6 py-4">
           <span className="text-[11px] text-[var(--la-ink-muted)]">
-            Antrean fetch ramah rate-limit API • Penyimpanan ke SQLite dalam 1 transaksi.
+            {tr(
+              'Antrean fetch ramah rate-limit API • Penyimpanan ke SQLite dalam 1 transaksi.',
+              'API rate-limit friendly fetch queue • Saved to SQLite in 1 transaction.'
+            )}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -552,7 +604,7 @@ export function BatchIsbnModal({
               onClick={onClose}
               className="rounded-lg border border-[var(--la-border)] bg-[var(--la-surface-subtle)] px-4 py-2 text-xs font-medium text-[var(--la-ink-secondary)] hover:text-[var(--la-ink)] disabled:opacity-50"
             >
-              Batal
+              {tr('Batal', 'Cancel')}
             </button>
             <button
               type="button"
@@ -560,7 +612,12 @@ export function BatchIsbnModal({
               onClick={() => void handleSaveAll()}
               className="la-btn-3d inline-flex items-center gap-1.5 rounded-lg bg-[var(--la-ink)] px-4 py-2 text-xs font-semibold text-[var(--la-surface)] disabled:opacity-50"
             >
-              {saving ? 'Menyimpan...' : `Simpan Semua (${readyRows.length} Buku)`}
+              {saving
+                ? tr('Menyimpan...', 'Saving...')
+                : tr(
+                    `Simpan Semua (${readyRows.length} Buku)`,
+                    `Save All (${readyRows.length} Books)`
+                  )}
             </button>
           </div>
         </div>

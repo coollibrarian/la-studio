@@ -6,9 +6,9 @@
 - **Description**: A local-first desktop companion toolkit designed to simplify daily technical workflows for librarians and archivists across schools, universities, government/private institutions, and communities.
 - **Goal**: Reduce repetitive manual work (book cataloging, DDC call number & barcode label printing, SLiMS CSV export, archive listing, retention schedule calculation, box labeling, and bulk file renaming) in a clean, offline-ready desktop app.
 - **Target Users**: Librarians (Perpustakaan Sekolah, Universitas, Instansi, Umum) and archivists / records staff (Unit Kearsipan Instansi, Kampus, Kantor, Organisasi).
-- **UI Language**: Bahasa Indonesia (user-facing text), with codebase, comments, and identifiers in English.
-- **Version**: `v1.3.0`
-- **Status**: v1.3.0 complete (Offline PDF Toolkit via pdf-lib, Upgraded Renamer Archival Tokens + PDF Handoff, Multi-Workspace SQLite Switcher, Windows NSIS & Portable Packaging)
+- **UI Language**: Bilingual Bahasa Indonesia (`id`) & English (`en`) synchronized across all features, modals, and PDF templates; codebase, comments, and identifiers in English.
+- **Version**: `v2.0.0`
+- **Status**: v2.0.0 complete (Paket Sinkronisasi Tim `.lastudio-sync` Export/Import Merge + Resolusi Konflik, Mode Shared Folder / LAN Sync dengan lockfile aman, dan Audit Log CSV)
 
 ---
 
@@ -153,8 +153,26 @@ e:\LA Studio\
 - [x] Phase 15: Shared Utility — Upgrade Batch File Renamer (token `{YYYY}`, `{MM}`, `{DD}`, `{SEQ3}`, `{SEQ4}`, `{KodeKlasifikasi}`, dropdown preset cepat, penerimaan file dari PDF Toolkit)
 - [x] Phase 16: Distribusi & Skala — Multi-Workspace (`workspaces.json` + `.sqlite` terpisah per proyek + switcher 1-klik di Sidebar & Pengaturan) + Packaging Windows Installer & Portable (`npm run build:win`)
 
-### Future Roadmap (v2.0)
-- [ ] Export/Import paket sinkronisasi JSON tim & mode LAN / Cloud Sync
+### Completed (v1.4.0)
+- [x] Phase 17: Bilingual Penuh (`id` & `en`) — Type-safe `i18n.ts` (`useI18n`, `useLang`, `pickLang`), sinkronisasi terjemahan 100% di seluruh halaman, modal, utilitas, dan template cetak PDF (Label Buku, Berita Acara Stock Opname, Label Boks/Map Arsip, Daftar Arsip & Usul Musnah/Serah ANRI)
+- [x] Phase 18: Upgrade PDF Toolkit Offline (`pdf-lib`) — Tambahan alat Watermark Teks (diagonal/stempel atas, warna & transparansi), Nomor Halaman Otomatis (4 format & 3 posisi), serta Rotasi & Hapus Halaman
+- [x] Phase 19: Command Palette (`Ctrl+K`) & Pencarian Global — Pencarian instan lintas Katalog Buku, Daftar Arsip, Nomor Boks, Workspace, navigasi menu, dan aksi cepat tema/bahasa
+
+### Completed (v1.5.0)
+- [x] Phase 20: Modul Arsiparis — Ekspor Format SRIKANDI CSV (`archives:export-srikandi-csv`), Bon Pinjam Arsip Fisik / Out-Card (`archive_loans` + PDF Out-Card bilingual), Peta Rak & Kapasitas Boks (`DepotMapPage`)
+- [x] Phase 21: Modul Pustakawan — Sub-Modul Opsional Sirkulasi Ringan & Kartu Anggota (`library_members`, `library_loans`, toggle di Kelola Modul, denda keterlambatan otomatis, cetak Kartu Anggota CR80 Barcode PDF), Dashboard Statistik & Laporan Akreditasi DDC (000–900 + PDF bilingual)
+
+### Completed (v1.6.0)
+- [x] Phase 22: OCR Offline (`tesseract.js`, `ind` + `eng`, cache lokal di `userData/ocr-cache`) — Tab **OCR Scan** di PDF Toolkit (ekstrak teks, akurasi, deteksi Nomor Surat/Tahun/Perihal, simpan `.txt`, kirim draft otomatis ke Daftar Arsip) & tombol **Scan OCR Auto-Fill** langsung di Form Arsip
+- [x] Phase 23: Smart DDC & JRA Assist (`smart-assist.ts`) — Rekomendasi otomatis 3 kelas DDC di Form Buku & 3 jadwal JRA di Form Arsip secara offline berdasarkan kamus kustom + kamus bawaan
+
+### Completed (v2.0.0)
+- [x] Phase 24: Paket Sinkronisasi Tim (`.lastudio-sync` Export/Import Merge + deteksi duplikat otomatis & 3 strategi resolusi konflik dalam 1 transaksi SQLite)
+- [x] Phase 25: Mode Folder Bersama / LAN Sync (SMB/NAS/Google Drive/OneDrive Desktop dengan proteksi `la-studio-sync.lock` anti-tabrakan, 1-klik Push & Pull Preview)
+- [x] Phase 26: Riwayat Aktivitas / Audit Log (`audit_logs` SQLite, filter kategori, pencarian, ekspor CSV)
+
+### Future Ideas (v2.1+)
+- [ ] Upgrade Kamus DDC Bawaan ke Ringkasan Ketiga DDC (1.000 Seksi `000`–`999` + Perluasan Islam Perpusnas `2X0`–`2X9`)
 
 ---
 
