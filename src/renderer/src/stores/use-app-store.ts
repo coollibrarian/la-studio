@@ -5,9 +5,11 @@ import {
   type AppSettings,
   type DatabaseInfo,
   type ModuleId,
+  type RenamerFileEntry,
   type RouteId,
   type ThemeMode,
-  type UserProfile
+  type UserProfile,
+  type WorkspacesState
 } from '../../../shared/types'
 
 interface AppState {
@@ -18,11 +20,21 @@ interface AppState {
   syncStepText: string
   settings: AppSettings
   dbInfo: DatabaseInfo | null
+  workspacesState: WorkspacesState
   activeRoute: RouteId
+  pendingRenamerFiles: RenamerFileEntry[]
   hydrate: () => Promise<void>
   syncWorkspace: (mode?: 'boot' | 'resume') => Promise<void>
   refreshDbInfo: () => Promise<void>
+  switchActiveWorkspace: (workspaceId: string) => Promise<{ success: boolean; message: string }>
+  createNewWorkspace: (
+    name: string,
+    description?: string
+  ) => Promise<{ success: boolean; message: string }>
+  deleteWorkspace: (workspaceId: string) => Promise<{ success: boolean; message: string }>
   setRoute: (route: RouteId) => void
+  sendFilesToRenamer: (files: RenamerFileEntry[]) => void
+  consumePendingRenamerFiles: () => RenamerFileEntry[]
   completeOnboarding: (modules: ModuleId[], profile: UserProfile) => Promise<void>
   updateProfile: (profile: UserProfile) => Promise<void>
   downloadModule: (moduleId: ModuleId) => Promise<{ success: boolean; message: string }>
@@ -57,7 +69,20 @@ export const useAppStore = create<AppState>((set, get) => ({
   syncStepText: 'Menghubungkan database SQLite lokal...',
   settings: DEFAULT_APP_SETTINGS,
   dbInfo: null,
+  workspacesState: {
+    activeWorkspaceId: 'default',
+    workspaces: [
+      {
+        id: 'default',
+        name: 'Workspace Utama',
+        description: 'Database utama LA Studio',
+        dbFileName: 'la-studio.sqlite',
+        createdAt: ''
+      }
+    ]
+  },
   activeRoute: 'hub',
+  pendingRenamerFiles: [],
 
   hydrate: async () => {
     await get().syncWorkspace('boot')
@@ -81,14 +106,17 @@ export const useAppStore = create<AppState>((set, get) => ({
     })
 
     try {
-      const [settingsRes, dbInfoRes] = await Promise.all([
+      const [settingsRes, dbInfoRes, workspacesRes] = await Promise.all([
         window.laStudio.settings.get(),
-        window.laStudio.system.getDbInfo()
+        window.laStudio.system.getDbInfo(),
+        window.laStudio.workspaces.list()
       ])
 
       const settings =
         settingsRes.success && settingsRes.data ? settingsRes.data : DEFAULT_APP_SETTINGS
       const dbInfo = dbInfoRes.success && dbInfoRes.data ? dbInfoRes.data : null
+      const workspacesState =
+        workspacesRes.success && workspacesRes.data ? workspacesRes.data : get().workspacesState
 
       applyThemeToDocument(settings.theme)
       document.documentElement.lang = settings.language
@@ -97,6 +125,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       set({
         settings,
         dbInfo,
+        workspacesState,
         initialized: true,
         syncStepText: nextIsEn ? 'Local data synchronized' : 'Data lokal tersinkronisasi'
       })
@@ -116,11 +145,52 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setRoute: (route) => set({ activeRoute: route }),
 
+  sendFilesToRenamer: (files) =>
+    set({ pendingRenamerFiles: files, activeRoute: 'renamer' }),
+
+  consumePendingRenamerFiles: () => {
+    const current = get().pendingRenamerFiles
+    if (current.length > 0) {
+      set({ pendingRenamerFiles: [] })
+    }
+    return current
+  },
+
   refreshDbInfo: async () => {
     const dbInfoRes = await window.laStudio.system.getDbInfo()
     if (dbInfoRes.success && dbInfoRes.data) {
       set({ dbInfo: dbInfoRes.data })
     }
+  },
+
+  switchActiveWorkspace: async (workspaceId) => {
+    const res = await window.laStudio.workspaces.switchTo(workspaceId)
+    if (res.success && res.data) {
+      set({ workspacesState: res.data, activeRoute: 'hub' })
+      await get().syncWorkspace('resume')
+      return { success: true, message: res.message }
+    }
+    return { success: false, message: res.message }
+  },
+
+  createNewWorkspace: async (name, description) => {
+    const res = await window.laStudio.workspaces.create(name, description)
+    if (res.success && res.data) {
+      set({ workspacesState: res.data, activeRoute: 'hub' })
+      await get().syncWorkspace('resume')
+      return { success: true, message: res.message }
+    }
+    return { success: false, message: res.message }
+  },
+
+  deleteWorkspace: async (workspaceId) => {
+    const res = await window.laStudio.workspaces.delete(workspaceId)
+    if (res.success && res.data) {
+      set({ workspacesState: res.data, activeRoute: 'settings' })
+      await get().syncWorkspace('resume')
+      return { success: true, message: res.message }
+    }
+    return { success: false, message: res.message }
   },
 
   completeOnboarding: async (modules, profile) => {
@@ -186,7 +256,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       const currentRoute = get().activeRoute
       const routeRemoved =
         (moduleId === 'library' &&
-          (currentRoute === 'library-catalog' || currentRoute === 'library-labels')) ||
+          (currentRoute === 'library-catalog' ||
+            currentRoute === 'library-labels' ||
+            currentRoute === 'library-stock-opname')) ||
         (moduleId === 'archives' &&
           (currentRoute === 'archives-list' || currentRoute === 'archives-labels'))
 
@@ -213,7 +285,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       const routeDisabled =
         (moduleId === 'library' &&
           exists &&
-          (currentRoute === 'library-catalog' || currentRoute === 'library-labels')) ||
+          (currentRoute === 'library-catalog' ||
+            currentRoute === 'library-labels' ||
+            currentRoute === 'library-stock-opname')) ||
         (moduleId === 'archives' &&
           exists &&
           (currentRoute === 'archives-list' || currentRoute === 'archives-labels'))

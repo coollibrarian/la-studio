@@ -65,10 +65,13 @@ export const RENAMER_PRESETS: PatternPreset[] = [
 
 export const PATTERN_TOKENS: Array<{ token: string; label: string }> = [
   { token: '{name}', label: 'Nama Asli' },
-  { token: '{num}', label: 'Nomor Urut' },
-  { token: '{year}', label: 'Tahun' },
-  { token: '{date}', label: 'Tanggal' },
-  { token: '{code}', label: 'Kode Kustom' }
+  { token: '{code}', label: 'Kode Klasifikasi' },
+  { token: '{YYYY}', label: 'Tahun (4 digit)' },
+  { token: '{MM}', label: 'Bulan (01-12)' },
+  { token: '{DD}', label: 'Hari (01-31)' },
+  { token: '{SEQ3}', label: 'Urut 3 digit' },
+  { token: '{SEQ4}', label: 'Urut 4 digit' },
+  { token: '{date}', label: 'YYYY-MM-DD' }
 ]
 
 const INVALID_CHARS = /[<>:"/\\|?*]/
@@ -117,7 +120,9 @@ export function buildRenamePreview(
 ): PreviewRow[] {
   const now = new Date()
   const yearStr = String(now.getFullYear())
-  const dateStr = now.toISOString().slice(0, 10)
+  const monthStr = String(now.getMonth() + 1).padStart(2, '0')
+  const dayStr = String(now.getDate()).padStart(2, '0')
+  const dateStr = `${yearStr}-${monthStr}-${dayStr}`
   const padWidth = Math.max(1, Math.min(6, Math.floor(config.padDigits || 3)))
   const startNum = Math.max(0, Math.floor(config.startNumber || 1))
 
@@ -134,16 +139,23 @@ export function buildRenamePreview(
       }
     }
 
-    const seqNumber = String(startNum + activeIndex).padStart(padWidth, '0')
+    const currentNumber = startNum + activeIndex
+    const seqNumber = String(currentNumber).padStart(padWidth, '0')
+    const seq3 = String(currentNumber).padStart(3, '0')
+    const seq4 = String(currentNumber).padStart(4, '0')
     activeIndex += 1
 
     const rawPattern = config.pattern.trim() || '{name}'
     const filled = rawPattern
       .replace(/\{name\}/gi, entry.baseName)
-      .replace(/\{num\}/gi, seqNumber)
-      .replace(/\{year\}/gi, yearStr)
+      .replace(/\{num\}|\{NoUrut\}/gi, seqNumber)
+      .replace(/\{SEQ3\}/gi, seq3)
+      .replace(/\{SEQ4\}/gi, seq4)
+      .replace(/\{YYYY\}|\{year\}|\{Tahun\}/gi, yearStr)
+      .replace(/\{MM\}/gi, monthStr)
+      .replace(/\{DD\}/gi, dayStr)
       .replace(/\{date\}/gi, dateStr)
-      .replace(/\{code\}/gi, config.customCode.trim())
+      .replace(/\{code\}|\{KodeKlasifikasi\}/gi, config.customCode.trim())
 
     const transformedBase = applyTransforms(filled, config)
     const ext = config.preserveExtension ? entry.extension : ''

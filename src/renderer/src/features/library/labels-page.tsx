@@ -25,7 +25,10 @@ import {
 } from '../../utils/ddc-helper'
 import {
   buildBookLabelsPrintHtml,
+  getDdcColorMeta,
+  LABEL_PAPER_PRESETS,
   type LabelLayoutMode,
+  type LabelPaperPreset,
   type PrintableBookLabel
 } from './label-print-template'
 
@@ -51,6 +54,8 @@ export function LabelsPage(): React.JSX.Element {
   const [selectedBookIds, setSelectedBookIds] = useState<number[]>([])
   const [customQueue, setCustomQueue] = useState<PrintableBookLabel[]>([])
   const [layoutMode, setLayoutMode] = useState<LabelLayoutMode>('combined')
+  const [paperPreset, setPaperPreset] = useState<LabelPaperPreset>('a4-grid')
+  const [useDdcColorCode, setUseDdcColorCode] = useState(true)
   const [showInstitutionHeader, setShowInstitutionHeader] = useState(true)
   const [exportingPdf, setExportingPdf] = useState(false)
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
@@ -163,8 +168,11 @@ export function LabelsPage(): React.JSX.Element {
     }
 
     setExportingPdf(true)
+    const isThermal = paperPreset === 'thermal-50x30' || paperPreset === 'thermal-80x40'
     const html = buildBookLabelsPrintHtml(combinedPrintItems, {
       mode: layoutMode,
+      paperPreset,
+      useDdcColorCode,
       institutionName: settings.institutionName,
       showInstitutionHeader
     })
@@ -172,8 +180,10 @@ export function LabelsPage(): React.JSX.Element {
     const dateStamp = new Date().toISOString().slice(0, 10)
     const res = await window.laStudio.system.exportPdf({
       html,
-      defaultFileName: `la-studio-label-buku-${dateStamp}.pdf`,
-      landscape: false
+      defaultFileName: `la-studio-label-buku-${paperPreset}-${dateStamp}.pdf`,
+      landscape: false,
+      preferCssPageSize: isThermal,
+      zeroMargins: isThermal
     })
     setExportingPdf(false)
 
@@ -645,17 +655,45 @@ export function LabelsPage(): React.JSX.Element {
               </button>
             </div>
 
-            <div className="mt-3 flex items-center justify-between">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={showInstitutionHeader}
-                  onChange={(e) => setShowInstitutionHeader(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded accent-indigo-600"
-                />
-                Tampilkan nama instansi ({settings.institutionName || 'PERPUSTAKAAN'}) di label
-              </label>
-              <span className="text-[11px] text-slate-400">Ukuran kertas: A4 Portrait</span>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={showInstitutionHeader}
+                    onChange={(e) => setShowInstitutionHeader(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded accent-indigo-600"
+                  />
+                  Tampilkan nama instansi
+                </label>
+
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={useDdcColorCode}
+                    onChange={(e) => setUseDdcColorCode(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded accent-indigo-600"
+                  />
+                  Kode Warna DDC (000–900)
+                </label>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  Kertas / Stiker:
+                </span>
+                <select
+                  value={paperPreset}
+                  onChange={(e) => setPaperPreset(e.target.value as LabelPaperPreset)}
+                  className="la-input rounded-lg px-2.5 py-1 text-xs font-medium"
+                >
+                  {LABEL_PAPER_PRESETS.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.label} — {preset.detail}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             {/* Preview area */}
@@ -684,6 +722,10 @@ export function LabelsPage(): React.JSX.Element {
                   {combinedPrintItems.map((item) => {
                     const lines = parseCallNumberLines(item.callNumber)
                     const svg = buildCode39SvgString(item.barcode, { height: 30, narrowWidth: 1.3 })
+                    const ddcColor = getDdcColorMeta(item.callNumber)
+                    const headerStyle = useDdcColorCode
+                      ? { backgroundColor: ddcColor.bg, color: ddcColor.text }
+                      : undefined
                     return (
                       <div
                         key={item.id}
@@ -697,11 +739,16 @@ export function LabelsPage(): React.JSX.Element {
 
                         {layoutMode === 'spine' && (
                           <div className="flex min-h-[96px] flex-col">
-                            {showInstitutionHeader && (
-                              <div className="truncate bg-slate-900 px-1.5 py-1 text-center text-[7px] font-bold text-white uppercase">
+                            {showInstitutionHeader ? (
+                              <div
+                                style={headerStyle}
+                                className="truncate bg-slate-900 px-1.5 py-1 text-center text-[7px] font-bold text-white uppercase"
+                              >
                                 {settings.institutionName || 'PERPUSTAKAAN'}
                               </div>
-                            )}
+                            ) : useDdcColorCode ? (
+                              <div className="h-1.5 w-full" style={{ backgroundColor: ddcColor.bg }} />
+                            ) : null}
                             <div className="flex flex-1 flex-col items-center justify-center py-2 font-mono text-xs leading-tight font-bold">
                               {lines.map((l, i) => (
                                 <span key={`${l}-${i}`}>{l}</span>
@@ -712,11 +759,16 @@ export function LabelsPage(): React.JSX.Element {
 
                         {layoutMode === 'barcode' && (
                           <div className="pb-2 text-center">
-                            {showInstitutionHeader && (
-                              <div className="truncate bg-slate-900 px-2 py-1 text-[7px] font-bold text-white uppercase">
+                            {showInstitutionHeader ? (
+                              <div
+                                style={headerStyle}
+                                className="truncate bg-slate-900 px-2 py-1 text-[7px] font-bold text-white uppercase"
+                              >
                                 {settings.institutionName || 'PERPUSTAKAAN'}
                               </div>
-                            )}
+                            ) : useDdcColorCode ? (
+                              <div className="h-1.5 w-full" style={{ backgroundColor: ddcColor.bg }} />
+                            ) : null}
                             <div className="truncate px-2 pt-1.5 text-[9px] font-semibold text-slate-700">
                               {item.title}
                             </div>
@@ -733,11 +785,16 @@ export function LabelsPage(): React.JSX.Element {
                         {layoutMode === 'combined' && (
                           <div className="flex min-h-[88px]">
                             <div className="flex w-1/3 flex-col items-center justify-center border-r border-slate-300">
-                              {showInstitutionHeader && (
-                                <div className="w-full truncate border-b border-slate-200 px-1 py-0.5 text-center text-[6.5px] font-bold uppercase">
+                              {showInstitutionHeader ? (
+                                <div
+                                  style={headerStyle}
+                                  className="w-full truncate border-b border-slate-200 px-1 py-0.5 text-center text-[6.5px] font-bold uppercase"
+                                >
                                   {settings.institutionName || 'PERPUSTAKAAN'}
                                 </div>
-                              )}
+                              ) : useDdcColorCode ? (
+                                <div className="h-1.5 w-full" style={{ backgroundColor: ddcColor.bg }} />
+                              ) : null}
                               <div className="flex flex-1 flex-col items-center justify-center py-1.5 font-mono text-xs leading-tight font-bold">
                                 {lines.map((l, i) => (
                                   <span key={`${l}-${i}`}>{l}</span>

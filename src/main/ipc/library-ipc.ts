@@ -1,14 +1,27 @@
 import { dialog, ipcMain } from 'electron'
 import { writeFileSync } from 'fs'
 import type {
+  BatchBookSaveResult,
+  BatchDuplicateMode,
+  BatchIsbnLookupItem,
+  BatchIsbnProgress,
   BookExportFormat,
   BookInput,
   BookRecord,
+  BulkImportResult,
   ExportResult,
   IpcResponse,
   IsbnLookupResult
 } from '../../shared/types'
-import { createBook, deleteBook, listBooks, updateBook } from '../db/books-repo'
+import {
+  bulkCreateBooks,
+  bulkSaveBatchBooks,
+  createBook,
+  deleteBook,
+  getExistingIsbnSet,
+  listBooks,
+  updateBook
+} from '../db/books-repo'
 
 function escapeCsvCell(value: string | number): string {
   const str = String(value ?? '')
@@ -178,6 +191,94 @@ function buildExcelCsv(books: BookRecord[]): string {
 
   // Add UTF-8 BOM so Microsoft Excel opens Indonesian characters cleanly
   return '\uFEFF' + [headers.join(','), ...rows].join('\r\n')
+}
+
+function buildInlisLiteCsv(books: BookRecord[]): string {
+  // Compatible with INLISLite v3 Excel/CSV Bibliography & Item import
+  const headers = [
+    'Nomor Induk',
+    'Barcode',
+    'Judul',
+    'Pengarang',
+    'Penerbit',
+    'Tempat Terbit',
+    'Tahun Terbit',
+    'Edisi',
+    'Deskripsi Fisik',
+    'ISBN',
+    'Nomor Klasifikasi',
+    'Nomor Panggil',
+    'Subjek',
+    'Bahasa',
+    'Jumlah Eksemplar',
+    'Catatan'
+  ]
+
+  const rows = books.map((book, idx) => {
+    const place = findMetaValue(book.customMetadata, ['tempat terbit', 'kota terbit', 'kota', 'place'])
+    const edition = findMetaValue(book.customMetadata, ['edisi', 'edition'])
+    const collation = findMetaValue(book.customMetadata, ['kolasi', 'halaman', 'collation'])
+    const subject = findMetaValue(book.customMetadata, ['subjek', 'topik', 'subjects'])
+    const language = findMetaValue(book.customMetadata, ['bahasa', 'language']) || 'ind'
+    const barcode = book.barcode || `B${String(idx + 1).padStart(5, '0')}`
+
+    return [
+      barcode,
+      barcode,
+      book.title,
+      book.author,
+      book.publisher,
+      place,
+      book.publishYear,
+      edition,
+      collation,
+      book.isbn,
+      book.ddcClass,
+      book.callNumber,
+      subject,
+      language,
+      book.copies,
+      book.notes
+    ]
+      .map(escapeCsvCell)
+      .join(',')
+  })
+
+  return '\uFEFF' + [headers.join(','), ...rows].join('\r\n')
+}
+
+function buildMarc21Mrk(books: BookRecord[]): string {
+  // Standard MARC21 mnemonic text (.mrk) compatible with MarcEdit, Koha & INLISLite
+  return books
+    .map((book) => {
+      const place =
+        findMetaValue(book.customMetadata, ['tempat terbit', 'kota terbit', 'kota', 'place']) ||
+        '[S.l.]'
+      const edition = findMetaValue(book.customMetadata, ['edisi', 'edition'])
+      const collation = findMetaValue(book.customMetadata, ['kolasi', 'halaman', 'collation'])
+      const subject = findMetaValue(book.customMetadata, ['subjek', 'topik', 'subjects'])
+
+      const lines: string[] = ['=LDR  00000nam a2200000 a 4500']
+      if (book.isbn) lines.push(`=020  \\\\$a${book.isbn}`)
+      if (book.ddcClass) lines.push(`=082  04$a${book.ddcClass}$223`)
+      if (book.callNumber) lines.push(`=090  \\\\$a${book.callNumber}`)
+      if (book.author) lines.push(`=100  1\\$a${book.author}.`)
+      lines.push(`=245  10$a${book.title}${book.author ? ` /$c${book.author}.` : '.'}`)
+      if (edition) lines.push(`=250  \\\\$a${edition}.`)
+      if (book.publisher || book.publishYear) {
+        lines.push(
+          `=264  \\1$a${place} :$b${book.publisher || '[s.n.]'},$c${book.publishYear || '[n.d.]'}.`
+        )
+      }
+      if (collation) lines.push(`=300  \\\\$a${collation}`)
+      if (book.notes) lines.push(`=500  \\\\$a${book.notes}`)
+      if (subject) lines.push(`=650  \\0$a${subject}.`)
+      if (book.barcode) {
+        lines.push(`=952  \\\\$p${book.barcode}$o${book.callNumber || book.ddcClass}$t${book.copies}`)
+      }
+      return lines.join('\r\n')
+    })
+    .join('\r\n\r\n')
 }
 
 interface GoogleBooksResponse {
@@ -384,23 +485,45 @@ export function registerLibraryIpc(): void {
         }
 
         const dateStamp = new Date().toISOString().slice(0, 10)
+        const isMarc = format === 'marc21-mrk'
         const defaultName =
           format === 'slims-csv'
             ? `la-studio-slims-import-${dateStamp}.csv`
-            : `la-studio-katalog-excel-${dateStamp}.csv`
+            : format === 'inlislite-csv'
+              ? `la-studio-inlislite-import-${dateStamp}.csv`
+              : format === 'marc21-mrk'
+                ? `la-studio-marc21-${dateStamp}.mrk`
+                : `la-studio-katalog-excel-${dateStamp}.csv`
+
+        const dialogTitle =
+          format === 'slims-csv'
+            ? 'Simpan CSV Format SLiMS'
+            : format === 'inlislite-csv'
+              ? 'Simpan CSV Format INLISLite'
+              : format === 'marc21-mrk'
+                ? 'Simpan Format MARC21 (.mrk)'
+                : 'Simpan Daftar Katalog (Excel CSV)'
 
         const saveResult = await dialog.showSaveDialog({
-          title:
-            format === 'slims-csv' ? 'Simpan CSV Format SLiMS' : 'Simpan Daftar Katalog (Excel CSV)',
+          title: dialogTitle,
           defaultPath: defaultName,
-          filters: [{ name: 'CSV File', extensions: ['csv'] }]
+          filters: isMarc
+            ? [{ name: 'MARC21 Mnemonic (.mrk)', extensions: ['mrk', 'txt'] }]
+            : [{ name: 'CSV File', extensions: ['csv'] }]
         })
 
         if (saveResult.canceled || !saveResult.filePath) {
           return { success: false, data: null, message: 'Ekspor dibatalkan.' }
         }
 
-        const content = format === 'slims-csv' ? buildSlimsCsv(books) : buildExcelCsv(books)
+        const content =
+          format === 'slims-csv'
+            ? buildSlimsCsv(books)
+            : format === 'inlislite-csv'
+              ? buildInlisLiteCsv(books)
+              : format === 'marc21-mrk'
+                ? buildMarc21Mrk(books)
+                : buildExcelCsv(books)
         writeFileSync(saveResult.filePath, content, 'utf-8')
 
         return {
@@ -413,6 +536,253 @@ export function registerLibraryIpc(): void {
           success: false,
           data: null,
           message: error instanceof Error ? error.message : 'Gagal mengekspor data buku.'
+        }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'library:books:bulk-import',
+    async (
+      _event,
+      payload: { items: BookInput[]; skipDuplicates: boolean }
+    ): Promise<IpcResponse<BulkImportResult>> => {
+      try {
+        if (!Array.isArray(payload.items) || payload.items.length === 0) {
+          return {
+            success: false,
+            data: null,
+            message: 'Tidak ada baris buku valid untuk diimpor.'
+          }
+        }
+        const result = bulkCreateBooks(payload.items, payload.skipDuplicates)
+        const parts = [`Berhasil mengimpor ${result.importedCount} buku.`]
+        if (result.skippedDuplicates > 0) {
+          parts.push(`${result.skippedDuplicates} duplikat ISBN dilewati.`)
+        }
+        if (result.invalidCount > 0) {
+          parts.push(`${result.invalidCount} baris tanpa judul dilewati.`)
+        }
+        return {
+          success: true,
+          data: result,
+          message: parts.join(' ')
+        }
+      } catch (error) {
+        return {
+          success: false,
+          data: null,
+          message: error instanceof Error ? error.message : 'Gagal mengimpor data buku.'
+        }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'library:books:download-template',
+    async (): Promise<IpcResponse<ExportResult>> => {
+      try {
+        const saveResult = await dialog.showSaveDialog({
+          title: 'Simpan Template CSV Katalog Buku',
+          defaultPath: 'template-impor-katalog-buku.csv',
+          filters: [{ name: 'CSV File', extensions: ['csv'] }]
+        })
+
+        if (saveResult.canceled || !saveResult.filePath) {
+          return { success: false, data: null, message: 'Unduh template dibatalkan.' }
+        }
+
+        const headers = [
+          'ISBN',
+          'Judul Buku',
+          'Pengarang',
+          'Penerbit',
+          'Tahun Terbit',
+          'Klasifikasi DDC',
+          'Nomor Panggil',
+          'Kode Barcode',
+          'Jumlah Eksemplar',
+          'Catatan'
+        ]
+        const sampleRows = [
+          [
+            '9786022916628',
+            'Laskar Pelangi',
+            'Andrea Hirata',
+            'Bentang Pustaka',
+            '2005',
+            '813',
+            '813 HIR l',
+            'B00001',
+            '2',
+            'Contoh baris — silakan ganti dengan data koleksi'
+          ],
+          [
+            '9789792248616',
+            'Pengantar Ilmu Perpustakaan',
+            'Sulistyo Basuki',
+            'Gramedia Pustaka Utama',
+            '1991',
+            '020',
+            '020 BAS p',
+            'B00002',
+            '1',
+            'Referensi perpustakaan'
+          ]
+        ]
+
+        const csvContent =
+          '\uFEFF' +
+          [
+            headers.map(escapeCsvCell).join(','),
+            ...sampleRows.map((r) => r.map(escapeCsvCell).join(','))
+          ].join('\r\n')
+
+        writeFileSync(saveResult.filePath, csvContent, 'utf-8')
+        return {
+          success: true,
+          data: { filePath: saveResult.filePath, rowCount: sampleRows.length },
+          message: 'Template CSV Katalog Buku berhasil disimpan.'
+        }
+      } catch (error) {
+        return {
+          success: false,
+          data: null,
+          message: error instanceof Error ? error.message : 'Gagal menyimpan template CSV.'
+        }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'library:books:batch-lookup-isbn',
+    async (event, rawIsbns: string[]): Promise<IpcResponse<BatchIsbnLookupItem[]>> => {
+      try {
+        const cleanedList = Array.from(
+          new Set(
+            rawIsbns
+              .map((raw) => raw.replace(/[^0-9Xx]/g, '').toUpperCase())
+              .filter((isbn) => isbn.length > 0)
+          )
+        )
+
+        if (cleanedList.length === 0) {
+          return { success: false, data: null, message: 'Tidak ada ISBN yang dimasukkan.' }
+        }
+
+        const existingIsbns = getExistingIsbnSet()
+        const results: BatchIsbnLookupItem[] = []
+        const delayMs = 220
+
+        for (let idx = 0; idx < cleanedList.length; idx += 1) {
+          const isbn = cleanedList[idx]
+          let item: BatchIsbnLookupItem
+
+          try {
+            const found = await lookupIsbnOnline(isbn)
+            if (found) {
+              item = {
+                isbn: found.isbn,
+                found: true,
+                title: found.title,
+                author: found.author,
+                publisher: found.publisher,
+                publishYear: found.publishYear,
+                source: found.source,
+                existsInCatalog: existingIsbns.has(found.isbn),
+                message: `Ditemukan (${found.source})`
+              }
+            } else {
+              item = {
+                isbn,
+                found: false,
+                title: '',
+                author: '',
+                publisher: '',
+                publishYear: '',
+                source: 'Manual',
+                existsInCatalog: existingIsbns.has(isbn),
+                message: 'Tidak ditemukan — lengkapi manual'
+              }
+            }
+          } catch (error) {
+            const msg =
+              error instanceof Error && error.message.includes('Format ISBN')
+                ? error.message
+                : 'Offline / gagal koneksi — lengkapi manual'
+            item = {
+              isbn,
+              found: false,
+              title: '',
+              author: '',
+              publisher: '',
+              publishYear: '',
+              source: 'Manual',
+              existsInCatalog: existingIsbns.has(isbn),
+              message: msg
+            }
+          }
+
+          results.push(item)
+
+          const progressPayload: BatchIsbnProgress = {
+            completed: idx + 1,
+            total: cleanedList.length,
+            currentIsbn: isbn,
+            item
+          }
+          if (!event.sender.isDestroyed()) {
+            event.sender.send('library:batch-isbn-progress', progressPayload)
+          }
+
+          if (idx < cleanedList.length - 1) {
+            await new Promise((resolve) => setTimeout(resolve, delayMs))
+          }
+        }
+
+        const foundCount = results.filter((r) => r.found).length
+        return {
+          success: true,
+          data: results,
+          message: `Pencarian selesai: ${foundCount} dari ${results.length} ISBN ditemukan.`
+        }
+      } catch (error) {
+        return {
+          success: false,
+          data: null,
+          message: error instanceof Error ? error.message : 'Gagal menjalankan batch ISBN lookup.'
+        }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'library:books:batch-save',
+    async (
+      _event,
+      payload: { items: BookInput[]; duplicateMode: BatchDuplicateMode }
+    ): Promise<IpcResponse<BatchBookSaveResult>> => {
+      try {
+        if (!Array.isArray(payload.items) || payload.items.length === 0) {
+          return { success: false, data: null, message: 'Tidak ada data buku untuk disimpan.' }
+        }
+        const res = bulkSaveBatchBooks(payload.items, payload.duplicateMode)
+        const parts: string[] = []
+        if (res.insertedCount > 0) parts.push(`${res.insertedCount} buku baru ditambahkan`)
+        if (res.incrementedCount > 0)
+          parts.push(`${res.incrementedCount} buku duplikat ditambah eksemplarnya`)
+        if (res.skippedCount > 0) parts.push(`${res.skippedCount} duplikat dilewati`)
+        if (res.invalidCount > 0) parts.push(`${res.invalidCount} baris tanpa judul dilewati`)
+        return {
+          success: true,
+          data: res,
+          message: parts.length > 0 ? `${parts.join(', ')}.` : 'Tidak ada perubahan tersimpan.'
+        }
+      } catch (error) {
+        return {
+          success: false,
+          data: null,
+          message: error instanceof Error ? error.message : 'Gagal menyimpan batch buku.'
         }
       }
     }

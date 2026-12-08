@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
@@ -11,45 +11,49 @@ import {
   Trash2,
   X
 } from 'lucide-react'
-import type { RenamePair, RenamerFileEntry } from '../../../../shared/types'
+import type { RenamePair, RenamePresetRecord, RenamerFileEntry } from '../../../../shared/types'
 import { IconBatchRename } from '../../components/ui/studio-icons'
+import { useAppStore } from '../../stores/use-app-store'
 import { cn } from '../../utils/cn'
 import {
   buildRenamePreview,
   PATTERN_TOKENS,
   RENAMER_PRESETS,
   type CaseTransform,
-  type PatternPreset,
   type RenamerConfig,
   type SpaceTransform
 } from '../../utils/renamer-engine'
 
-const SAVED_PATTERNS_STORAGE_KEY = 'la-studio:custom-renamer-patterns'
-
-function loadSavedPatterns(): PatternPreset[] {
-  try {
-    const raw = window.localStorage.getItem(SAVED_PATTERNS_STORAGE_KEY)
-    if (!raw) return []
-    const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter(
-      (item): item is PatternPreset =>
-        typeof item === 'object' &&
-        item !== null &&
-        typeof (item as PatternPreset).label === 'string' &&
-        typeof (item as PatternPreset).pattern === 'string'
-    )
-  } catch {
-    return []
-  }
-}
-
 export function RenamerPage(): React.JSX.Element {
+  const consumePendingRenamerFiles = useAppStore((s) => s.consumePendingRenamerFiles)
   const [files, setFiles] = useState<RenamerFileEntry[]>([])
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set())
-  const [savedPatterns, setSavedPatterns] = useState<PatternPreset[]>(() => loadSavedPatterns())
+  const [savedPatterns, setSavedPatterns] = useState<RenamePresetRecord[]>([])
   const [newPatternName, setNewPatternName] = useState('')
   const [showSavePattern, setShowSavePattern] = useState(false)
+
+  const loadPresets = useCallback(async () => {
+    const res = await window.laStudio.renamer.listPresets()
+    if (res.success && res.data) {
+      setSavedPatterns(res.data)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadPresets()
+  }, [loadPresets])
+
+  useEffect(() => {
+    const incoming = consumePendingRenamerFiles()
+    if (incoming.length > 0) {
+      setFiles(incoming)
+      setSelectedPaths(new Set(incoming.map((f) => f.fullPath)))
+      setNotice({
+        type: 'success',
+        text: `${incoming.length} file dari PDF Toolkit siap diubah namanya.`
+      })
+    }
+  }, [consumePendingRenamerFiles])
 
   const [config, setConfig] = useState<RenamerConfig>({
     pattern: '{year}_{code}_{num}_{name}',
@@ -119,32 +123,30 @@ export function RenamerPage(): React.JSX.Element {
     })
   }
 
-  const handleSaveCustomPattern = (e: React.FormEvent): void => {
+  const handleSaveCustomPattern = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
     const label = newPatternName.trim()
     const pattern = config.pattern.trim()
     if (!label || !pattern) return
 
-    const next: PatternPreset[] = [
-      ...savedPatterns.filter((p) => p.label.toLowerCase() !== label.toLowerCase()),
-      {
-        label,
-        pattern,
-        exampleCode: config.customCode,
-        description: `Format tersimpan: ${pattern}`
-      }
-    ]
-    setSavedPatterns(next)
-    window.localStorage.setItem(SAVED_PATTERNS_STORAGE_KEY, JSON.stringify(next))
-    setNewPatternName('')
-    setShowSavePattern(false)
-    showNotice('success', `Format kustom "${label}" berhasil disimpan.`)
+    const res = await window.laStudio.renamer.upsertPreset(label, pattern, config.customCode)
+    if (res.success) {
+      setNewPatternName('')
+      setShowSavePattern(false)
+      await loadPresets()
+      showNotice('success', res.message)
+    } else {
+      showNotice('error', res.message)
+    }
   }
 
-  const handleDeleteSavedPattern = (label: string): void => {
-    const next = savedPatterns.filter((p) => p.label !== label)
-    setSavedPatterns(next)
-    window.localStorage.setItem(SAVED_PATTERNS_STORAGE_KEY, JSON.stringify(next))
+  const handleDeleteSavedPattern = async (id: number): Promise<void> => {
+    const res = await window.laStudio.renamer.deletePreset(id)
+    if (res.success) {
+      await loadPresets()
+    } else {
+      showNotice('error', res.message)
+    }
   }
 
   const previewRows = useMemo(
@@ -363,7 +365,7 @@ export function RenamerPage(): React.JSX.Element {
             {/* Save custom pattern inline form */}
             {showSavePattern && (
               <form
-                onSubmit={handleSaveCustomPattern}
+                onSubmit={(e) => void handleSaveCustomPattern(e)}
                 className="mt-2.5 flex gap-2 rounded-lg border border-indigo-200 bg-indigo-50/50 p-2 dark:border-indigo-900 dark:bg-indigo-950/30"
               >
                 <input
@@ -381,6 +383,59 @@ export function RenamerPage(): React.JSX.Element {
                 </button>
               </form>
             )}
+
+            {/* Quick Preset Dropdown */}
+            <div className="mt-3">
+              <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                Pilih Preset Pola Cepat
+              </label>
+              <select
+                value=""
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (!val) return
+                  const [kind, key] = val.split('::')
+                  if (kind === 'saved') {
+                    const found = savedPatterns.find((p) => String(p.id) === key)
+                    if (found) {
+                      setConfig((p) => ({
+                        ...p,
+                        pattern: found.pattern,
+                        customCode: found.customCode || p.customCode
+                      }))
+                    }
+                  } else {
+                    const found = RENAMER_PRESETS.find((p) => p.label === key)
+                    if (found) {
+                      setConfig((p) => ({
+                        ...p,
+                        pattern: found.pattern,
+                        customCode: found.exampleCode || p.customCode
+                      }))
+                    }
+                  }
+                }}
+                className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 focus:border-amber-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              >
+                <option value="">-- Pilih preset pola tersimpan / bawaan --</option>
+                {savedPatterns.length > 0 && (
+                  <optgroup label="Preset Tersimpan (SQLite)">
+                    {savedPatterns.map((p) => (
+                      <option key={`saved-${p.id}`} value={`saved::${p.id}`}>
+                        {p.label} — {p.pattern}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                <optgroup label="Preset Bawaan">
+                  {RENAMER_PRESETS.map((p) => (
+                    <option key={`builtin-${p.label}`} value={`builtin::${p.label}`}>
+                      {p.label} — {p.pattern}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            </div>
 
             {/* Custom pattern text input */}
             <div className="mt-3">
@@ -435,7 +490,7 @@ export function RenamerPage(): React.JSX.Element {
                 ))}
                 {savedPatterns.map((preset) => (
                   <span
-                    key={preset.label}
+                    key={preset.id}
                     className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-1 text-[11px] font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
                   >
                     <button
@@ -445,7 +500,7 @@ export function RenamerPage(): React.JSX.Element {
                         setConfig((p) => ({
                           ...p,
                           pattern: preset.pattern,
-                          customCode: preset.exampleCode || p.customCode
+                          customCode: preset.customCode || p.customCode
                         }))
                       }
                     >
@@ -453,7 +508,7 @@ export function RenamerPage(): React.JSX.Element {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDeleteSavedPattern(preset.label)}
+                      onClick={() => void handleDeleteSavedPattern(preset.id)}
                       title="Hapus format tersimpan"
                       className="text-indigo-400 hover:text-rose-600"
                     >

@@ -4,11 +4,14 @@ import { join } from 'path'
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import { closeDatabase, initDatabase } from './db/database'
 import { registerArchivesIpc } from './ipc/archives-ipc'
+import { registerDictionaryIpc } from './ipc/dictionary-ipc'
 import { registerLibraryIpc } from './ipc/library-ipc'
 import { registerModulesIpc } from './ipc/modules-ipc'
+import { registerPdfToolkitIpc } from './ipc/pdf-toolkit-ipc'
 import { registerPrintIpc } from './ipc/print-ipc'
 import { registerRenamerIpc } from './ipc/renamer-ipc'
 import { registerSettingsIpc } from './ipc/settings-ipc'
+import { registerStockOpnameIpc } from './ipc/stock-opname-ipc'
 
 function resolveAppIconPath(): string | undefined {
   const candidates = app.isPackaged
@@ -73,7 +76,10 @@ app.whenReady().then(async () => {
   registerModulesIpc()
   registerLibraryIpc()
   registerArchivesIpc()
+  registerDictionaryIpc()
+  registerStockOpnameIpc()
   registerRenamerIpc()
+  registerPdfToolkitIpc()
   registerPrintIpc()
   createWindow()
 

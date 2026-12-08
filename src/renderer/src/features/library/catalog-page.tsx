@@ -5,12 +5,16 @@ import {
   FileSpreadsheet,
   Pencil,
   Plus,
+  ScanBarcode,
   Search,
-  Trash2
+  Trash2,
+  Upload
 } from 'lucide-react'
-import type { BookExportFormat, BookRecord } from '../../../../shared/types'
+import type { BookExportFormat, BookRecord, ParsedCsvFile } from '../../../../shared/types'
+import { CsvImportModal } from '../../components/ui/csv-import-modal'
 import { IconCatalogBook } from '../../components/ui/studio-icons'
 import { useAppStore } from '../../stores/use-app-store'
+import { BatchIsbnModal } from './batch-isbn-modal'
 import { BookFormModal } from './book-form-modal'
 
 export function CatalogPage(): React.JSX.Element {
@@ -22,6 +26,9 @@ export function CatalogPage(): React.JSX.Element {
   const [editingBook, setEditingBook] = useState<BookRecord | null>(null)
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [exporting, setExporting] = useState<BookExportFormat | null>(null)
+  const [parsedCsv, setParsedCsv] = useState<ParsedCsvFile | null>(null)
+  const [importModalOpen, setImportModalOpen] = useState(false)
+  const [batchModalOpen, setBatchModalOpen] = useState(false)
 
   const showNotice = useCallback((type: 'success' | 'error', text: string) => {
     setNotice({ type, text })
@@ -84,6 +91,25 @@ export function CatalogPage(): React.JSX.Element {
     }
   }
 
+  const handlePickImportCsv = async (): Promise<void> => {
+    const res = await window.laStudio.system.pickCsv()
+    if (res.success && res.data) {
+      setParsedCsv(res.data)
+      setImportModalOpen(true)
+    } else if (res.message !== 'Pemilihan file dibatalkan.') {
+      showNotice('error', res.message)
+    }
+  }
+
+  const handleDownloadTemplate = async (): Promise<void> => {
+    const res = await window.laStudio.library.downloadTemplate()
+    if (res.success && res.data) {
+      showNotice('success', `${res.message} (${res.data.filePath})`)
+    } else if (res.message !== 'Unduh template dibatalkan.') {
+      showNotice('error', res.message)
+    }
+  }
+
   const totalCopies = books.reduce((sum, item) => sum + item.copies, 0)
 
   return (
@@ -118,12 +144,51 @@ export function CatalogPage(): React.JSX.Element {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => void handlePickImportCsv()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-library)] hover:text-[var(--la-ink)]"
+          >
+            <Upload className="h-3.5 w-3.5 text-[var(--la-library)]" />
+            Impor CSV
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleDownloadTemplate()}
+            title="Unduh contoh file CSV agar format kolom langsung sesuai"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface-subtle)] px-2.5 py-2 text-xs font-medium text-[var(--la-ink-muted)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)]"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Template CSV
+          </button>
+
+          <button
+            type="button"
             disabled={exporting !== null || books.length === 0}
             onClick={() => void handleExport('slims-csv')}
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)] disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5 text-[var(--la-library)]" />
-            {exporting === 'slims-csv' ? 'Mengekspor...' : 'Ekspor CSV SLiMS'}
+            {exporting === 'slims-csv' ? 'Mengekspor...' : 'SLiMS CSV'}
+          </button>
+
+          <button
+            type="button"
+            disabled={exporting !== null || books.length === 0}
+            onClick={() => void handleExport('inlislite-csv')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)] disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+            {exporting === 'inlislite-csv' ? 'Mengekspor...' : 'INLISLite'}
+          </button>
+
+          <button
+            type="button"
+            disabled={exporting !== null || books.length === 0}
+            onClick={() => void handleExport('marc21-mrk')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)] disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+            {exporting === 'marc21-mrk' ? 'Mengekspor...' : 'MARC21'}
           </button>
 
           <button
@@ -133,7 +198,16 @@ export function CatalogPage(): React.JSX.Element {
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)] disabled:opacity-50"
           >
             <FileSpreadsheet className="h-3.5 w-3.5 text-[var(--la-archives)]" />
-            {exporting === 'excel-csv' ? 'Mengekspor...' : 'Ekspor Excel (CSV)'}
+            {exporting === 'excel-csv' ? 'Mengekspor...' : 'Excel CSV'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setBatchModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-library)]/40 bg-[var(--la-library-soft)] px-3 py-2 text-xs font-semibold text-[var(--la-library)] transition-colors hover:opacity-90"
+          >
+            <ScanBarcode className="h-3.5 w-3.5" />
+            Batch ISBN
           </button>
 
           <button
@@ -294,6 +368,23 @@ export function CatalogPage(): React.JSX.Element {
         editingBook={editingBook}
         nextSequence={books.length + 1}
         onClose={() => setModalOpen(false)}
+        onSaved={handleSaved}
+      />
+
+      <CsvImportModal
+        open={importModalOpen}
+        mode="books"
+        parsedFile={parsedCsv}
+        onClose={() => setImportModalOpen(false)}
+        onPickAnotherFile={handlePickImportCsv}
+        onDownloadTemplate={handleDownloadTemplate}
+        onImported={handleSaved}
+      />
+
+      <BatchIsbnModal
+        open={batchModalOpen}
+        nextSequence={books.length + 1}
+        onClose={() => setBatchModalOpen(false)}
         onSaved={handleSaved}
       />
     </div>

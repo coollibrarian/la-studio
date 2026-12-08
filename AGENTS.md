@@ -7,8 +7,8 @@
 - **Goal**: Reduce repetitive manual work (book cataloging, DDC call number & barcode label printing, SLiMS CSV export, archive listing, retention schedule calculation, box labeling, and bulk file renaming) in a clean, offline-ready desktop app.
 - **Target Users**: Librarians (Perpustakaan Sekolah, Universitas, Instansi, Umum) and archivists / records staff (Unit Kearsipan Instansi, Kampus, Kantor, Organisasi).
 - **UI Language**: Bahasa Indonesia (user-facing text), with codebase, comments, and identifiers in English.
-- **Version**: `v1.0.0-mvp`
-- **Status**: MVP v1.0 complete (ready for testing & iteration)
+- **Version**: `v1.3.0`
+- **Status**: v1.3.0 complete (Offline PDF Toolkit via pdf-lib, Upgraded Renamer Archival Tokens + PDF Handoff, Multi-Workspace SQLite Switcher, Windows NSIS & Portable Packaging)
 
 ---
 
@@ -138,10 +138,23 @@ e:\LA Studio\
 - [x] Phase 6: Modul Arsiparis — Cetak Label Boks & Map Arsip (PDF)
 - [x] Phase 7: Shared Utility — Batch File Renamer (format kustom + preview pola + rename massal aman + undo)
 
-### Future Roadmap (v1.1+)
-- [ ] Custom DDC / JRA dictionary CSV import
-- [ ] Windows installer packaging & app icon (`npm run build:win`)
-- [ ] Cloud sync & online plugin marketplace (v2.0)
+### Completed (v1.1.0)
+- [x] Phase 8: Backup & Restore Database 1-Klik (`.sqlite` export, validation preview, `.bak` safety copy, instant reload)
+- [x] Phase 9: Impor Massal CSV untuk Katalog Buku & Daftar Arsip (auto delimiter `,`/`;`, UTF-8 BOM, column mapping modal, single SQLite transaction, template CSV)
+- [x] Phase 10: Kamus DDC & JRA Kustom (tabel `ddc_dictionary` & `jra_dictionary`, impor CSV/input manual di Pengaturan, autocomplete di form buku & arsip)
+
+### Completed (v1.2.0)
+- [x] Phase 11: Modul Pustakawan — Batch ISBN Lookup + Mode USB Barcode Scanner, Mode Stock Opname (persisten di SQLite + Berita Acara PDF/CSV), Preset Ukuran Stiker (A4, Tom & Jerry 103/121, Thermal 50×30mm & 80×40mm) + Kode Warna DDC (000–900), Ekspor INLISLite CSV & MARC21 (.mrk)
+- [x] Phase 12: Modul Arsiparis — JRA Tracker Tahun Berjalan (Studio Hub & Daftar Arsip), Generator Daftar Usul Musnah / Usul Serah + Berita Acara Standar ANRI (PDF), Tautan File Digital (`archive_attachments` + `shell.openPath`), QR Code Offline SVG pada Label Boks & Map Arsip
+- [x] Phase 13: Shared Utility — Simpan Preset Pola Rename di SQLite (`rename_presets`)
+
+### Completed (v1.3.0)
+- [x] Phase 14: Shared Utility — PDF Toolkit Offline (`pdf-lib`: Merge, Split halaman/rentang, Gambar ke PDF A4/F4/Asli, Kompresi Ringan + Alur Lanjut ke Batch Renamer & Daftar Arsip)
+- [x] Phase 15: Shared Utility — Upgrade Batch File Renamer (token `{YYYY}`, `{MM}`, `{DD}`, `{SEQ3}`, `{SEQ4}`, `{KodeKlasifikasi}`, dropdown preset cepat, penerimaan file dari PDF Toolkit)
+- [x] Phase 16: Distribusi & Skala — Multi-Workspace (`workspaces.json` + `.sqlite` terpisah per proyek + switcher 1-klik di Sidebar & Pengaturan) + Packaging Windows Installer & Portable (`npm run build:win`)
+
+### Future Roadmap (v2.0)
+- [ ] Export/Import paket sinkronisasi JSON tim & mode LAN / Cloud Sync
 
 ---
 

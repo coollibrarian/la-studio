@@ -1,8 +1,10 @@
 import type {
+  ArchiveAttachment,
   ArchiveDevelopmentLevel,
   ArchiveFinalAction,
   ArchiveInput,
-  ArchiveRecord
+  ArchiveRecord,
+  BulkImportResult
 } from '../../shared/types'
 import { getDatabase, persistDatabase } from './database'
 
@@ -182,6 +184,173 @@ export function updateArchive(id: number, input: ArchiveInput): ArchiveRecord {
 
 export function deleteArchive(id: number): void {
   const db = getDatabase()
+  db.run('DELETE FROM archive_attachments WHERE archive_id = ?', [id])
   db.run('DELETE FROM archives WHERE id = ?', [id])
   persistDatabase()
+}
+
+function mapAttachmentRow(row: Record<string, unknown>): ArchiveAttachment {
+  return {
+    id: Number(row.id ?? 0),
+    archiveId: Number(row.archive_id ?? 0),
+    filePath: String(row.file_path ?? ''),
+    fileName: String(row.file_name ?? ''),
+    sizeBytes: Number(row.size_bytes ?? 0),
+    createdAt: String(row.created_at ?? '')
+  }
+}
+
+export function listArchiveAttachments(archiveId: number): ArchiveAttachment[] {
+  const db = getDatabase()
+  const results: ArchiveAttachment[] = []
+  const stmt = db.prepare('SELECT * FROM archive_attachments WHERE archive_id = ? ORDER BY id ASC')
+  stmt.bind([archiveId])
+  try {
+    while (stmt.step()) {
+      results.push(mapAttachmentRow(stmt.getAsObject()))
+    }
+    return results
+  } finally {
+    stmt.free()
+  }
+}
+
+export function listAllArchiveAttachments(): Record<number, ArchiveAttachment[]> {
+  const db = getDatabase()
+  const grouped: Record<number, ArchiveAttachment[]> = {}
+  const stmt = db.prepare('SELECT * FROM archive_attachments ORDER BY id ASC')
+  try {
+    while (stmt.step()) {
+      const item = mapAttachmentRow(stmt.getAsObject())
+      if (!grouped[item.archiveId]) grouped[item.archiveId] = []
+      grouped[item.archiveId].push(item)
+    }
+    return grouped
+  } finally {
+    stmt.free()
+  }
+}
+
+export function addArchiveAttachments(
+  archiveId: number,
+  files: Array<{ filePath: string; fileName: string; sizeBytes: number }>
+): ArchiveAttachment[] {
+  const db = getDatabase()
+  db.run('BEGIN TRANSACTION')
+  try {
+    const stmt = db.prepare(
+      `INSERT INTO archive_attachments (archive_id, file_path, file_name, size_bytes, created_at)
+       VALUES (?, ?, ?, ?, datetime('now'))`
+    )
+    try {
+      for (const f of files) {
+        stmt.run([archiveId, f.filePath, f.fileName, Math.max(0, Math.floor(f.sizeBytes || 0))])
+      }
+    } finally {
+      stmt.free()
+    }
+    db.run('COMMIT')
+  } catch (error) {
+    db.run('ROLLBACK')
+    throw error
+  }
+  persistDatabase()
+  return listArchiveAttachments(archiveId)
+}
+
+export function deleteArchiveAttachment(attachmentId: number): void {
+  const db = getDatabase()
+  db.run('DELETE FROM archive_attachments WHERE id = ?', [attachmentId])
+  persistDatabase()
+}
+
+function normalizeArchiveCodeKey(code: string): string {
+  return code.trim().toUpperCase()
+}
+
+export function bulkCreateArchives(
+  inputs: ArchiveInput[],
+  skipDuplicates = true
+): BulkImportResult {
+  const db = getDatabase()
+  const existingCodes = new Set<string>()
+
+  if (skipDuplicates) {
+    const stmt = db.prepare(
+      "SELECT archive_code FROM archives WHERE archive_code IS NOT NULL AND TRIM(archive_code) != ''"
+    )
+    try {
+      while (stmt.step()) {
+        const row = stmt.getAsObject()
+        const norm = normalizeArchiveCodeKey(String(row.archive_code ?? ''))
+        if (norm) existingCodes.add(norm)
+      }
+    } finally {
+      stmt.free()
+    }
+  }
+
+  let importedCount = 0
+  let skippedDuplicates = 0
+  let invalidCount = 0
+
+  db.run('BEGIN TRANSACTION')
+  try {
+    const insertStmt = db.prepare(
+      `INSERT INTO archives (
+        archive_code, classification_code, description, year, item_count,
+        development_level, box_number, folder_number, rack_location,
+        retention_active, retention_inactive, final_action, notes,
+        created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`
+    )
+
+    try {
+      for (const input of inputs) {
+        const description = input.description.trim()
+        if (!description) {
+          invalidCount += 1
+          continue
+        }
+
+        const archiveCode = input.archiveCode.trim()
+        const normCode = normalizeArchiveCodeKey(archiveCode)
+        if (skipDuplicates && normCode && existingCodes.has(normCode)) {
+          skippedDuplicates += 1
+          continue
+        }
+
+        insertStmt.run([
+          archiveCode,
+          input.classificationCode.trim(),
+          description,
+          Math.floor(input.year || new Date().getFullYear()),
+          Math.max(1, Math.floor(input.itemCount || 1)),
+          toDevelopmentLevel(input.developmentLevel),
+          input.boxNumber.trim(),
+          input.folderNumber.trim(),
+          input.rackLocation.trim(),
+          Math.max(0, Math.floor(input.retentionActive ?? 0)),
+          Math.max(0, Math.floor(input.retentionInactive ?? 0)),
+          toFinalAction(input.finalAction),
+          input.notes.trim()
+        ])
+
+        if (normCode) {
+          existingCodes.add(normCode)
+        }
+        importedCount += 1
+      }
+    } finally {
+      insertStmt.free()
+    }
+
+    db.run('COMMIT')
+  } catch (error) {
+    db.run('ROLLBACK')
+    throw error
+  }
+
+  persistDatabase()
+  return { importedCount, skippedDuplicates, invalidCount }
 }

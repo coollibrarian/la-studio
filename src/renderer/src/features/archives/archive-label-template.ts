@@ -1,3 +1,5 @@
+import { buildQrCodeSvgString } from '../../utils/qr-svg'
+
 export interface PrintableBoxLabel {
   id: string
   boxNumber: string
@@ -29,15 +31,37 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;')
 }
 
+export function buildBoxQrPayload(box: PrintableBoxLabel): string {
+  return [
+    `BOKS:${box.boxNumber || '-'}`,
+    `RAK:${box.rackLocation || '-'}`,
+    `KODE:${box.classificationCodes || '-'}`,
+    `THN:${box.yearRange || '-'}`,
+    `ISI:${box.itemCount} berkas`
+  ].join(' | ')
+}
+
+export function buildFolderQrPayload(folder: PrintableFolderLabel): string {
+  return [
+    `BERKAS:${folder.archiveCode || '-'}`,
+    `KODE:${folder.classificationCode || '-'}`,
+    `THN:${folder.year}`,
+    `LOK:${folder.location || '-'}`,
+    `JRA:${folder.finalAction}`
+  ].join(' | ')
+}
+
 export function buildBoxLabelsPdfHtml(
   boxes: PrintableBoxLabel[],
-  institutionName: string
+  institutionName: string,
+  includeQrCode = false
 ): string {
   const headerOrg = institutionName.trim() || 'UNIT KEARSIPAN'
 
   const cardsHtml = boxes
-    .map(
-      (box) => `
+    .map((box) => {
+      const qrSvg = includeQrCode ? buildQrCodeSvgString(buildBoxQrPayload(box), 78) : ''
+      return `
       <div class="box-card">
         <div class="box-header">
           <div class="org">${escapeHtml(headerOrg)}</div>
@@ -72,10 +96,15 @@ export function buildBoxLabelsPdfHtml(
                 : ''
             }
           </div>
+          ${
+            includeQrCode
+              ? `<div class="box-qr-col">${qrSvg}<div class="qr-caption">SCAN QR</div></div>`
+              : ''
+          }
         </div>
       </div>
     `
-    )
+    })
     .join('')
 
   return `<!doctype html>
@@ -161,12 +190,30 @@ export function buildBoxLabelsPdfHtml(
       background: #ffffff;
     }
     .box-meta-col {
-      width: 66%;
+      flex: 1;
       padding: 12px 16px;
       display: flex;
       flex-direction: column;
       justify-content: center;
       gap: 6px;
+    }
+    .box-qr-col {
+      width: 108px;
+      flex-shrink: 0;
+      border-left: 1px dashed #cbd5e1;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+    }
+    .qr-caption {
+      margin-top: 4px;
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      color: #475569;
     }
     .meta-row {
       display: flex;
@@ -207,27 +254,32 @@ export function buildBoxLabelsPdfHtml(
 
 export function buildFolderLabelsPdfHtml(
   folders: PrintableFolderLabel[],
-  institutionName: string
+  institutionName: string,
+  includeQrCode = false
 ): string {
   const headerOrg = institutionName.trim() || 'UNIT KEARSIPAN'
 
   const cardsHtml = folders
-    .map(
-      (folder) => `
+    .map((folder) => {
+      const qrSvg = includeQrCode ? buildQrCodeSvgString(buildFolderQrPayload(folder), 56) : ''
+      return `
       <div class="folder-card">
-        <div class="folder-top">
-          <span class="code-pill">${escapeHtml(folder.classificationCode || 'UMUM')}</span>
-          <span class="archive-no">${escapeHtml(folder.archiveCode || '—')}</span>
-          <span class="year-pill">${folder.year}</span>
+        <div class="folder-main">
+          <div class="folder-top">
+            <span class="code-pill">${escapeHtml(folder.classificationCode || 'UMUM')}</span>
+            <span class="archive-no">${escapeHtml(folder.archiveCode || '—')}</span>
+            <span class="year-pill">${folder.year}</span>
+          </div>
+          <div class="folder-desc">${escapeHtml(folder.description)}</div>
+          <div class="folder-foot">
+            <span>${escapeHtml(headerOrg)}</span>
+            <span>${escapeHtml(folder.location || '—')} • ${escapeHtml(folder.finalAction)}</span>
+          </div>
         </div>
-        <div class="folder-desc">${escapeHtml(folder.description)}</div>
-        <div class="folder-foot">
-          <span>${escapeHtml(headerOrg)}</span>
-          <span>${escapeHtml(folder.location || '—')} • ${escapeHtml(folder.finalAction)}</span>
-        </div>
+        ${includeQrCode ? `<div class="folder-qr">${qrSvg}</div>` : ''}
       </div>
     `
-    )
+    })
     .join('')
 
   return `<!doctype html>
@@ -256,9 +308,25 @@ export function buildFolderLabelsPdfHtml(
       break-inside: avoid;
       page-break-inside: avoid;
       display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 92px;
+    }
+    .folder-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
       flex-direction: column;
       justify-content: space-between;
-      min-height: 92px;
+      height: 100%;
+    }
+    .folder-qr {
+      flex-shrink: 0;
+      padding-left: 8px;
+      border-left: 1px dashed #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
     .folder-top {
       display: flex;

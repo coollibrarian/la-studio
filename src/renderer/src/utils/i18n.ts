@@ -17,9 +17,11 @@ interface Dictionary {
     hub: string
     catalog: string
     bookLabels: string
+    stockOpname: string
     archivesList: string
     archiveLabels: string
     renamer: string
+    pdfToolkit: string
     profile: string
     modules: string
     settings: string
@@ -45,6 +47,17 @@ interface Dictionary {
     storageTitle: string
     storageDesc: string
     loadingDb: string
+    backupBtn: string
+    backingUp: string
+    restoreBtn: string
+    restoring: string
+    backupNote: string
+    restoreConfirmTitle: string
+    restoreConfirmDesc: string
+    restoreCurrentData: string
+    restoreBackupData: string
+    restoreCancel: string
+    restoreConfirmBtn: string
     onboardingTitle: string
     onboardingDesc: string
     showAgain: string
@@ -86,9 +99,11 @@ const DICTIONARIES: Record<AppLanguage, Dictionary> = {
       hub: 'Studio Hub',
       catalog: 'Katalog Cepat',
       bookLabels: 'Label & Barcode',
+      stockOpname: 'Stock Opname',
       archivesList: 'Daftar Arsip & JRA',
       archiveLabels: 'Label Boks & Map',
       renamer: 'Batch File Renamer',
+      pdfToolkit: 'PDF Toolkit Offline',
       profile: 'Profil',
       modules: 'Kelola Modul',
       settings: 'Pengaturan',
@@ -110,6 +125,10 @@ const DICTIONARIES: Record<AppLanguage, Dictionary> = {
         title: 'Generator Nomor Panggil & Label',
         subtitle: 'Panduan DDC umum, susun Call Number, dan cetak stiker punggung + barcode PDF'
       },
+      'library-stock-opname': {
+        title: 'Stock Opname (Inventarisasi Koleksi)',
+        subtitle: 'Scan barcode buku di rak, cocokkan dengan katalog lokal, dan buat Berita Acara'
+      },
       'archives-list': {
         title: 'Daftar Arsip & Kalkulator JRA',
         subtitle: 'Pemberkasan arsip instansi & organisasi dengan penghitungan jadwal retensi otomatis'
@@ -121,6 +140,10 @@ const DICTIONARIES: Record<AppLanguage, Dictionary> = {
       renamer: {
         title: 'Batch File Renamer',
         subtitle: 'Ubah nama ratusan file scan dokumen atau e-book dengan pola kustom aman'
+      },
+      'pdf-toolkit': {
+        title: 'PDF Toolkit Offline',
+        subtitle: 'Gabung, pisah, konversi gambar ke PDF (A4/F4), dan kompresi ringan 100% lokal'
       },
       profile: {
         title: 'Profil Pengguna & Instansi',
@@ -151,6 +174,19 @@ const DICTIONARIES: Record<AppLanguage, Dictionary> = {
       storageTitle: 'Penyimpanan Lokal (SQLite)',
       storageDesc: 'Semua data katalog, arsip, dan pengaturan tersimpan aman secara lokal di komputermu.',
       loadingDb: 'Memuat lokasi database...',
+      backupBtn: 'Backup Database',
+      backingUp: 'Menyimpan Backup...',
+      restoreBtn: 'Restore Database',
+      restoring: 'Memulihkan...',
+      backupNote:
+        'Backup mencakup seluruh data buku, arsip, kamus DDC/JRA, profil instansi, dan pengaturan dalam satu file .sqlite.',
+      restoreConfirmTitle: 'Konfirmasi Pemulihan Database',
+      restoreConfirmDesc:
+        'Data aktif saat ini akan digantikan dengan isi file backup berikut. Salinan pengaman (.sqlite.bak) akan dibuat otomatis sebelum proses berlangsung.',
+      restoreCurrentData: 'Data Saat Ini',
+      restoreBackupData: 'Isi File Backup',
+      restoreCancel: 'Batal',
+      restoreConfirmBtn: 'Ya, Pulihkan Database',
       onboardingTitle: 'Ulangi Layar Selamat Datang',
       onboardingDesc: 'Menampilkan kembali layar pemilihan mode awal tanpa menghapus data yang tersimpan.',
       showAgain: 'Tampilkan Lagi'
@@ -190,9 +226,11 @@ const DICTIONARIES: Record<AppLanguage, Dictionary> = {
       hub: 'Studio Hub',
       catalog: 'Quick Catalog',
       bookLabels: 'Labels & Barcodes',
+      stockOpname: 'Stock Opname',
       archivesList: 'Archives & JRA',
       archiveLabels: 'Box & Folder Labels',
       renamer: 'Batch File Renamer',
+      pdfToolkit: 'Offline PDF Toolkit',
       profile: 'Profile',
       modules: 'Manage Modules',
       settings: 'Settings',
@@ -214,6 +252,10 @@ const DICTIONARIES: Record<AppLanguage, Dictionary> = {
         title: 'Call Number Generator & Labels',
         subtitle: 'General DDC directory, Call Number builder, and printable spine + barcode PDF'
       },
+      'library-stock-opname': {
+        title: 'Stock Opname (Collection Inventory)',
+        subtitle: 'Scan shelf barcodes against your local catalog and export inventory reports'
+      },
       'archives-list': {
         title: 'Archive Register & JRA Calculator',
         subtitle: 'Manage institutional archive records with automatic retention schedule status'
@@ -225,6 +267,10 @@ const DICTIONARIES: Record<AppLanguage, Dictionary> = {
       renamer: {
         title: 'Batch File Renamer',
         subtitle: 'Bulk rename scanned documents or e-books with custom patterns and safe undo'
+      },
+      'pdf-toolkit': {
+        title: 'Offline PDF Toolkit',
+        subtitle: 'Merge, split, convert scans to PDF (A4/F4), and optimize locally with zero upload'
       },
       profile: {
         title: 'User & Institution Profile',
@@ -255,6 +301,19 @@ const DICTIONARIES: Record<AppLanguage, Dictionary> = {
       storageTitle: 'Local Storage (SQLite)',
       storageDesc: 'All catalog items, archives, and preferences are stored locally on your computer.',
       loadingDb: 'Loading database path...',
+      backupBtn: 'Backup Database',
+      backingUp: 'Creating Backup...',
+      restoreBtn: 'Restore Database',
+      restoring: 'Restoring...',
+      backupNote:
+        'Backup includes all books, archives, DDC/JRA dictionaries, institution profile, and settings in one .sqlite file.',
+      restoreConfirmTitle: 'Confirm Database Restore',
+      restoreConfirmDesc:
+        'Your current active data will be replaced with the selected backup file. A safety copy (.sqlite.bak) will be created automatically first.',
+      restoreCurrentData: 'Current Data',
+      restoreBackupData: 'Backup File Contents',
+      restoreCancel: 'Cancel',
+      restoreConfirmBtn: 'Yes, Restore Database',
       onboardingTitle: 'Show Welcome Screen Again',
       onboardingDesc: 'Re-open the initial mode picker without deleting any of your saved records.',
       showAgain: 'Show Again'

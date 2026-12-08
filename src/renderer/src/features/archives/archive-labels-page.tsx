@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, Plus, Printer, Trash2 } from 'lucide-react'
+import { CheckCircle2, Plus, Printer, QrCode, Trash2 } from 'lucide-react'
 import type { ArchiveRecord } from '../../../../shared/types'
 import { IconArchiveBox, IconArchiveFolder } from '../../components/ui/studio-icons'
 import { useAppStore } from '../../stores/use-app-store'
 import { cn } from '../../utils/cn'
+import { buildQrCodeSvgString } from '../../utils/qr-svg'
 import {
   buildBoxLabelsPdfHtml,
+  buildBoxQrPayload,
   buildFolderLabelsPdfHtml,
+  buildFolderQrPayload,
   type PrintableBoxLabel,
   type PrintableFolderLabel
 } from './archive-label-template'
@@ -29,6 +32,7 @@ export function ArchiveLabelsPage(): React.JSX.Element {
 
   // Folder label state
   const [selectedFolderIds, setSelectedFolderIds] = useState<number[]>([])
+  const [includeQrCode, setIncludeQrCode] = useState(true)
 
   const [exporting, setExporting] = useState(false)
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
@@ -158,7 +162,7 @@ export function ArchiveLabelsPage(): React.JSX.Element {
       return
     }
     setExporting(true)
-    const html = buildBoxLabelsPdfHtml(selectedBoxLabels, settings.institutionName)
+    const html = buildBoxLabelsPdfHtml(selectedBoxLabels, settings.institutionName, includeQrCode)
     const dateStamp = new Date().toISOString().slice(0, 10)
     const res = await window.laStudio.system.exportPdf({
       html,
@@ -176,7 +180,11 @@ export function ArchiveLabelsPage(): React.JSX.Element {
       return
     }
     setExporting(true)
-    const html = buildFolderLabelsPdfHtml(selectedFolderLabels, settings.institutionName)
+    const html = buildFolderLabelsPdfHtml(
+      selectedFolderLabels,
+      settings.institutionName,
+      includeQrCode
+    )
     const dateStamp = new Date().toISOString().slice(0, 10)
     const res = await window.laStudio.system.exportPdf({
       html,
@@ -203,34 +211,47 @@ export function ArchiveLabelsPage(): React.JSX.Element {
         </div>
       )}
 
-      {/* Mode Tabs */}
-      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
-        <button
-          type="button"
-          onClick={() => setActiveTab('box')}
-          className={cn(
-            'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors',
-            activeTab === 'box'
-              ? 'bg-emerald-600 text-white'
-              : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-          )}
-        >
-          <IconArchiveBox className="h-4 w-4" />
-          Label Boks Arsip (Kardus)
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('folder')}
-          className={cn(
-            'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors',
-            activeTab === 'folder'
-              ? 'bg-emerald-600 text-white'
-              : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-          )}
-        >
-          <IconArchiveFolder className="h-4 w-4" />
-          Label Map / Folder Arsip
-        </button>
+      {/* Mode Tabs + QR Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
+          <button
+            type="button"
+            onClick={() => setActiveTab('box')}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors',
+              activeTab === 'box'
+                ? 'bg-emerald-600 text-white'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+            )}
+          >
+            <IconArchiveBox className="h-4 w-4" />
+            Label Boks Arsip (Kardus)
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('folder')}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors',
+              activeTab === 'folder'
+                ? 'bg-emerald-600 text-white'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+            )}
+          >
+            <IconArchiveFolder className="h-4 w-4" />
+            Label Map / Folder Arsip
+          </button>
+        </div>
+
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
+          <input
+            type="checkbox"
+            checked={includeQrCode}
+            onChange={(e) => setIncludeQrCode(e.target.checked)}
+            className="h-3.5 w-3.5 rounded accent-emerald-600"
+          />
+          <QrCode className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+          <span>Sertakan QR Code (Offline SVG)</span>
+        </label>
       </div>
 
       {/* TAB 1: LABEL BOKS ARSIP */}
@@ -433,7 +454,7 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                           RAK: {box.rackLocation}
                         </span>
                       </div>
-                      <div className="w-2/3 space-y-1.5 p-3 text-xs">
+                      <div className="flex-1 space-y-1.5 p-3 text-xs">
                         <div className="flex justify-between border-b border-dashed border-slate-200 pb-1">
                           <span className="text-slate-500">Kurun Waktu</span>
                           <span className="font-bold">{box.yearRange}</span>
@@ -456,6 +477,18 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                           </div>
                         )}
                       </div>
+                      {includeQrCode && (
+                        <div className="flex w-24 shrink-0 flex-col items-center justify-center border-l border-dashed border-slate-300 bg-white p-2">
+                          <div
+                            dangerouslySetInnerHTML={{
+                              __html: buildQrCodeSvgString(buildBoxQrPayload(box), 70)
+                            }}
+                          />
+                          <span className="mt-1 text-[8px] font-bold tracking-wider text-slate-500">
+                            SCAN QR
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))
@@ -573,26 +606,37 @@ export function ArchiveLabelsPage(): React.JSX.Element {
                   {selectedFolderLabels.map((folder) => (
                     <div
                       key={folder.id}
-                      className="flex min-h-[88px] flex-col justify-between rounded border border-dashed border-slate-500 bg-white p-2.5 text-slate-900 shadow-2xs"
+                      className="flex min-h-[88px] items-center gap-2 rounded border border-dashed border-slate-500 bg-white p-2.5 text-slate-900 shadow-2xs"
                     >
-                      <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-1">
-                        <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
-                          {folder.classificationCode || 'UMUM'}
-                        </span>
-                        <span className="flex-1 truncate font-mono text-[10px] font-semibold text-slate-600">
-                          {folder.archiveCode}
-                        </span>
-                        <span className="text-[10px] font-bold">{folder.year}</span>
+                      <div className="flex min-w-0 flex-1 flex-col justify-between">
+                        <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-1">
+                          <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                            {folder.classificationCode || 'UMUM'}
+                          </span>
+                          <span className="flex-1 truncate font-mono text-[10px] font-semibold text-slate-600">
+                            {folder.archiveCode}
+                          </span>
+                          <span className="text-[10px] font-bold">{folder.year}</span>
+                        </div>
+                        <div className="my-1.5 line-clamp-2 text-xs font-bold leading-snug">
+                          {folder.description}
+                        </div>
+                        <div className="flex justify-between border-t border-dotted border-slate-300 pt-1 text-[9px] text-slate-500">
+                          <span className="truncate">
+                            {settings.institutionName || 'UNIT KEARSIPAN'}
+                          </span>
+                          <span className="shrink-0">{folder.location || '—'}</span>
+                        </div>
                       </div>
-                      <div className="my-1.5 line-clamp-2 text-xs font-bold leading-snug">
-                        {folder.description}
-                      </div>
-                      <div className="flex justify-between border-t border-dotted border-slate-300 pt-1 text-[9px] text-slate-500">
-                        <span className="truncate">
-                          {settings.institutionName || 'UNIT KEARSIPAN'}
-                        </span>
-                        <span className="shrink-0">{folder.location || '—'}</span>
-                      </div>
+                      {includeQrCode && (
+                        <div className="shrink-0 border-l border-dashed border-slate-300 pl-2">
+                          <div
+                            dangerouslySetInnerHTML={{
+                              __html: buildQrCodeSvgString(buildFolderQrPayload(folder), 52)
+                            }}
+                          />
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

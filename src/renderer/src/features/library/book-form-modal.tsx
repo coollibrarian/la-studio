@@ -1,8 +1,15 @@
-import { useEffect, useState } from 'react'
-import { Loader2, Plus, Search, Tags, Trash2, X } from 'lucide-react'
-import type { BookInput, BookRecord, CustomMetadataField } from '../../../../shared/types'
+import { useEffect, useMemo, useState } from 'react'
+import { Loader2, Plus, Search, Sparkles, Tags, Trash2, X } from 'lucide-react'
+import type {
+  BookInput,
+  BookRecord,
+  CustomMetadataField,
+  DdcDictionaryEntry
+} from '../../../../shared/types'
 import { IconCallNumberStamp } from '../../components/ui/studio-icons'
+import { cn } from '../../utils/cn'
 import {
+  DDC_CATALOG,
   generateCallNumber,
   generateDefaultBarcode,
   SCHOOL_DDC_PRESETS
@@ -49,6 +56,8 @@ export function BookFormModal({
   onSaved
 }: BookFormModalProps): React.JSX.Element | null {
   const [form, setForm] = useState<BookInput>(EMPTY_FORM)
+  const [customDdc, setCustomDdc] = useState<DdcDictionaryEntry[]>([])
+  const [showDdcSuggestions, setShowDdcSuggestions] = useState(false)
   const [lookingUp, setLookingUp] = useState(false)
   const [lookupStatus, setLookupStatus] = useState<{
     type: 'info' | 'success' | 'error'
@@ -61,6 +70,13 @@ export function BookFormModal({
     if (!open) return
     setLookupStatus(null)
     setErrorText('')
+    setShowDdcSuggestions(false)
+
+    void window.laStudio.dictionary.listDdc().then((res) => {
+      if (res.success && res.data) {
+        setCustomDdc(res.data)
+      }
+    })
 
     if (editingBook) {
       setForm({
@@ -85,7 +101,47 @@ export function BookFormModal({
     }
   }, [open, editingBook, nextSequence])
 
+  const mergedDdcList = useMemo(() => {
+    const customCodes = new Set(customDdc.map((c) => c.code.toUpperCase()))
+    return [
+      ...customDdc.map((item) => ({
+        code: item.code,
+        label: item.label,
+        examples: item.examples,
+        isCustom: true
+      })),
+      ...DDC_CATALOG.filter((p) => !customCodes.has(p.code.toUpperCase())).map((p) => ({
+        code: p.code,
+        label: p.label,
+        examples: p.examples,
+        isCustom: false
+      }))
+    ]
+  }, [customDdc])
+
+  const ddcSuggestions = useMemo(() => {
+    const q = form.ddcClass.trim().toLowerCase()
+    if (!q) return mergedDdcList.slice(0, 8)
+    return mergedDdcList
+      .filter(
+        (item) =>
+          item.code.toLowerCase().includes(q) ||
+          item.label.toLowerCase().includes(q) ||
+          item.examples.toLowerCase().includes(q)
+      )
+      .slice(0, 8)
+  }, [mergedDdcList, form.ddcClass])
+
   if (!open) return null
+
+  const applyDdcCode = (code: string): void => {
+    setForm((prev) => ({
+      ...prev,
+      ddcClass: code,
+      callNumber: generateCallNumber(code, prev.author, prev.title)
+    }))
+    setShowDdcSuggestions(false)
+  }
 
   const handleLookupIsbn = async (): Promise<void> => {
     const clean = form.isbn.trim()
@@ -332,39 +388,94 @@ export function BookFormModal({
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-[var(--la-ink-secondary)]">
-                Klasifikasi DDC
+            <div className="relative">
+              <label className="flex items-center justify-between text-xs font-medium text-[var(--la-ink-secondary)]">
+                <span>Klasifikasi DDC</span>
+                <span className="inline-flex items-center gap-0.5 text-[10px] font-normal text-[var(--la-library)]">
+                  <Sparkles className="h-2.5 w-2.5" />
+                  Autocomplete
+                </span>
               </label>
               <div className="mt-1 flex gap-2">
                 <input
                   type="text"
                   value={form.ddcClass}
-                  onChange={(e) => setForm((prev) => ({ ...prev, ddcClass: e.target.value }))}
-                  placeholder="Contoh: 813"
-                  className="la-input w-24 rounded-lg px-3 py-2 font-mono text-sm"
+                  onFocus={() => setShowDdcSuggestions(true)}
+                  onBlur={() => window.setTimeout(() => setShowDdcSuggestions(false), 160)}
+                  onChange={(e) => {
+                    setForm((prev) => ({ ...prev, ddcClass: e.target.value }))
+                    setShowDdcSuggestions(true)
+                  }}
+                  placeholder="Ketik 813 / topik..."
+                  className="la-input w-32 rounded-lg px-3 py-2 font-mono text-sm"
                 />
                 <select
                   value=""
                   onChange={(e) => {
                     const code = e.target.value
                     if (!code) return
-                    setForm((prev) => ({
-                      ...prev,
-                      ddcClass: code,
-                      callNumber: generateCallNumber(code, prev.author, prev.title)
-                    }))
+                    applyDdcCode(code)
                   }}
                   className="la-input min-w-0 flex-1 rounded-lg px-2.5 py-2 text-xs"
                 >
                   <option value="">Pilih cepat kelas DDC...</option>
-                  {SCHOOL_DDC_PRESETS.map((preset) => (
-                    <option key={preset.code} value={preset.code}>
-                      {preset.label}
-                    </option>
-                  ))}
+                  {customDdc.length > 0 && (
+                    <optgroup label="Kamus DDC Instansi (Kustom)">
+                      {customDdc.map((item) => (
+                        <option key={`custom-${item.id}`} value={item.code}>
+                          {item.code} — {item.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  <optgroup label="Preset DDC Populer">
+                    {SCHOOL_DDC_PRESETS.map((preset) => (
+                      <option key={preset.code} value={preset.code}>
+                        {preset.label}
+                      </option>
+                    ))}
+                  </optgroup>
                 </select>
               </div>
+              {showDdcSuggestions && ddcSuggestions.length > 0 && (
+                <div className="absolute top-full left-0 z-30 mt-1 max-h-52 w-80 overflow-y-auto rounded-xl border border-[var(--la-border)] bg-[var(--la-surface)] py-1 shadow-xl">
+                  {ddcSuggestions.map((item) => (
+                    <button
+                      key={`${item.isCustom ? 'c' : 'b'}-${item.code}`}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault()
+                        applyDdcCode(item.code)
+                      }}
+                      className="flex w-full flex-col gap-0.5 px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--la-library-soft)]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-[var(--la-ink)]">
+                          {item.code}
+                        </span>
+                        <span
+                          className={cn(
+                            'rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase',
+                            item.isCustom
+                              ? 'bg-[var(--la-library-soft)] text-[var(--la-library)]'
+                              : 'bg-[var(--la-surface-subtle)] text-[var(--la-ink-muted)]'
+                          )}
+                        >
+                          {item.isCustom ? 'Kustom' : 'Bawaan'}
+                        </span>
+                      </div>
+                      <span className="truncate text-[11px] text-[var(--la-ink-secondary)]">
+                        {item.label}
+                      </span>
+                      {item.examples && (
+                        <span className="truncate text-[10px] text-[var(--la-ink-muted)]">
+                          {item.examples}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div>

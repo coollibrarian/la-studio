@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarClock, X } from 'lucide-react'
+import { CalendarClock, ExternalLink, Paperclip, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import type {
+  ArchiveAttachment,
   ArchiveDevelopmentLevel,
   ArchiveFinalAction,
   ArchiveInput,
-  ArchiveRecord
+  ArchiveRecord,
+  JraDictionaryEntry
 } from '../../../../shared/types'
 import { cn } from '../../utils/cn'
 import { calculateJra, OFFICE_JRA_PRESETS } from '../../utils/jra-calculator'
@@ -54,14 +56,32 @@ export function ArchiveFormModal({
   onSaved
 }: ArchiveFormModalProps): React.JSX.Element | null {
   const [form, setForm] = useState<ArchiveInput>(() => createInitialForm(nextSequence))
+  const [customJra, setCustomJra] = useState<JraDictionaryEntry[]>([])
+  const [showJraSuggestions, setShowJraSuggestions] = useState(false)
+  const [existingAttachments, setExistingAttachments] = useState<ArchiveAttachment[]>([])
+  const [pendingFiles, setPendingFiles] = useState<
+    Array<{ filePath: string; fileName: string; sizeBytes: number }>
+  >([])
   const [saving, setSaving] = useState(false)
   const [errorText, setErrorText] = useState('')
 
   useEffect(() => {
     if (!open) return
     setErrorText('')
+    setShowJraSuggestions(false)
+    setPendingFiles([])
+
+    void window.laStudio.dictionary.listJra().then((res) => {
+      if (res.success && res.data) {
+        setCustomJra(res.data)
+      }
+    })
 
     if (editingArchive) {
+      void window.laStudio.archives.listAttachments(editingArchive.id).then((res) => {
+        if (res.success && res.data) setExistingAttachments(res.data)
+        else setExistingAttachments([])
+      })
       setForm({
         archiveCode: editingArchive.archiveCode,
         classificationCode: editingArchive.classificationCode,
@@ -78,9 +98,56 @@ export function ArchiveFormModal({
         notes: editingArchive.notes
       })
     } else {
+      setExistingAttachments([])
       setForm(createInitialForm(nextSequence))
     }
   }, [open, editingArchive, nextSequence])
+
+  const mergedJraList = useMemo(() => {
+    const customCodes = new Set(customJra.map((c) => c.classificationCode.toUpperCase()))
+    const combined: Array<{
+      code: string
+      name: string
+      retentionActive: number
+      retentionInactive: number
+      finalAction: ArchiveFinalAction
+      examples: string
+      isCustom: boolean
+    }> = [
+      ...customJra.map((item) => ({
+        code: item.classificationCode,
+        name: item.seriesName,
+        retentionActive: item.retentionActive,
+        retentionInactive: item.retentionInactive,
+        finalAction: item.finalAction,
+        examples: item.notes,
+        isCustom: true
+      })),
+      ...OFFICE_JRA_PRESETS.filter((p) => !customCodes.has(p.code.toUpperCase())).map((p) => ({
+        code: p.code,
+        name: p.name,
+        retentionActive: p.retentionActive,
+        retentionInactive: p.retentionInactive,
+        finalAction: p.finalAction,
+        examples: p.examples,
+        isCustom: false
+      }))
+    ]
+    return combined
+  }, [customJra])
+
+  const jraSuggestions = useMemo(() => {
+    const q = form.classificationCode.trim().toLowerCase()
+    if (!q) return mergedJraList.slice(0, 8)
+    return mergedJraList
+      .filter(
+        (item) =>
+          item.code.toLowerCase().includes(q) ||
+          item.name.toLowerCase().includes(q) ||
+          item.examples.toLowerCase().includes(q)
+      )
+      .slice(0, 8)
+  }, [mergedJraList, form.classificationCode])
 
   const liveJra = useMemo(
     () =>
@@ -91,7 +158,7 @@ export function ArchiveFormModal({
   if (!open) return null
 
   const applyPreset = (code: string): void => {
-    const found = OFFICE_JRA_PRESETS.find((p) => p.code === code)
+    const found = mergedJraList.find((p) => p.code === code)
     if (!found) return
     setForm((prev) => ({
       ...prev,
@@ -100,6 +167,7 @@ export function ArchiveFormModal({
       retentionInactive: found.retentionInactive,
       finalAction: found.finalAction
     }))
+    setShowJraSuggestions(false)
   }
 
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
@@ -116,12 +184,44 @@ export function ArchiveFormModal({
       ? await window.laStudio.archives.update(editingArchive.id, form)
       : await window.laStudio.archives.create(form)
 
+    if (res.success && res.data && pendingFiles.length > 0) {
+      await window.laStudio.archives.addAttachments(res.data.id, pendingFiles)
+    }
+
     setSaving(false)
 
     if (res.success) {
       await onSaved(res.message)
       onClose()
     } else {
+      setErrorText(res.message)
+    }
+  }
+
+  const handlePickAttachments = async (): Promise<void> => {
+    const res = await window.laStudio.archives.pickAttachmentFiles()
+    if (res.success && res.data) {
+      setPendingFiles((prev) => {
+        const seen = new Set([
+          ...existingAttachments.map((a) => a.filePath.toLowerCase()),
+          ...prev.map((p) => p.filePath.toLowerCase())
+        ])
+        const unique = res.data!.filter((f) => !seen.has(f.filePath.toLowerCase()))
+        return [...prev, ...unique]
+      })
+    }
+  }
+
+  const handleDeleteExistingAttachment = async (attachmentId: number): Promise<void> => {
+    const res = await window.laStudio.archives.deleteAttachment(attachmentId)
+    if (res.success) {
+      setExistingAttachments((prev) => prev.filter((a) => a.id !== attachmentId))
+    }
+  }
+
+  const handleOpenFile = async (filePath: string): Promise<void> => {
+    const res = await window.laStudio.archives.openAttachment(filePath)
+    if (!res.success) {
       setErrorText(res.message)
     }
   }
@@ -161,12 +261,24 @@ export function ArchiveFormModal({
               className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
             >
               <option value="">-- Pilih kategori untuk mengisi kode & retensi otomatis --</option>
-              {OFFICE_JRA_PRESETS.map((preset) => (
-                <option key={preset.code} value={preset.code}>
-                  {preset.name} ({preset.retentionActive} th Aktif + {preset.retentionInactive} th
-                  Inaktif → {preset.finalAction})
-                </option>
-              ))}
+              {customJra.length > 0 && (
+                <optgroup label="Kamus JRA Instansi (Kustom)">
+                  {customJra.map((item) => (
+                    <option key={`custom-${item.id}`} value={item.classificationCode}>
+                      {item.classificationCode} — {item.seriesName} ({item.retentionActive} th Aktif
+                      + {item.retentionInactive} th Inaktif → {item.finalAction})
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <optgroup label="Preset JRA Bawaan">
+                {OFFICE_JRA_PRESETS.map((preset) => (
+                  <option key={preset.code} value={preset.code}>
+                    {preset.name} ({preset.retentionActive} th Aktif + {preset.retentionInactive} th
+                    Inaktif → {preset.finalAction})
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </div>
 
@@ -184,17 +296,64 @@ export function ArchiveFormModal({
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                Kode Klasifikasi
+            <div className="relative">
+              <label className="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-300">
+                <span>Kode Klasifikasi</span>
+                <span className="inline-flex items-center gap-0.5 text-[10px] font-normal text-emerald-600 dark:text-emerald-400">
+                  <Sparkles className="h-2.5 w-2.5" />
+                  Auto JRA
+                </span>
               </label>
               <input
                 type="text"
                 value={form.classificationCode}
-                onChange={(e) => setForm((p) => ({ ...p, classificationCode: e.target.value }))}
-                placeholder="Contoh: KU.01 / KP / TU"
+                onFocus={() => setShowJraSuggestions(true)}
+                onBlur={() => window.setTimeout(() => setShowJraSuggestions(false), 160)}
+                onChange={(e) => {
+                  setForm((p) => ({ ...p, classificationCode: e.target.value }))
+                  setShowJraSuggestions(true)
+                }}
+                placeholder="Ketik kode/kata kunci: KU.01 / Anggaran"
                 className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
+              {showJraSuggestions && jraSuggestions.length > 0 && (
+                <div className="absolute top-full left-0 z-30 mt-1 max-h-52 w-72 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                  {jraSuggestions.map((item) => (
+                    <button
+                      key={`${item.isCustom ? 'c' : 'b'}-${item.code}`}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault()
+                        applyPreset(item.code)
+                      }}
+                      className="flex w-full flex-col gap-0.5 px-3 py-2 text-left text-xs transition-colors hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-slate-900 dark:text-white">
+                          {item.code}
+                        </span>
+                        <span
+                          className={cn(
+                            'rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase',
+                            item.isCustom
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                          )}
+                        >
+                          {item.isCustom ? 'Kustom' : 'Bawaan'}
+                        </span>
+                      </div>
+                      <span className="truncate text-[11px] text-slate-700 dark:text-slate-300">
+                        {item.name}
+                      </span>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                        Aktif {item.retentionActive} th + Inaktif {item.retentionInactive} th →{' '}
+                        {item.finalAction}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div>
@@ -405,6 +564,86 @@ export function ArchiveFormModal({
                 placeholder="Contoh: Kondisi kertas baik, tersimpan dalam map ordner biru"
                 className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
+            </div>
+
+            {/* Digital Attachments Section */}
+            <div className="sm:col-span-3">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Paperclip className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <div>
+                      <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                        Lampiran File Digital (PDF / Hasil Scan)
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Menyimpan tautan path lokal (database tetap ringan). Klik file untuk
+                        membuka langsung.
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handlePickAttachments()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Pilih File Lokal
+                  </button>
+                </div>
+
+                {(existingAttachments.length > 0 || pendingFiles.length > 0) && (
+                  <div className="mt-3 space-y-1.5">
+                    {existingAttachments.map((att) => (
+                      <div
+                        key={att.id}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => void handleOpenFile(att.filePath)}
+                          className="flex min-w-0 flex-1 items-center gap-1.5 text-left font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                        >
+                          <ExternalLink className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{att.fileName}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteExistingAttachment(att.id)}
+                          title="Lepas tautan file"
+                          className="rounded p-1 text-slate-400 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                    {pendingFiles.map((file) => (
+                      <div
+                        key={file.filePath}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/50 px-2.5 py-1.5 text-xs dark:border-emerald-900 dark:bg-emerald-950/30"
+                      >
+                        <span className="truncate font-medium text-slate-800 dark:text-slate-200">
+                          {file.fileName}{' '}
+                          <span className="text-[10px] text-emerald-600 dark:text-emerald-400">
+                            (baru)
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPendingFiles((prev) =>
+                              prev.filter((p) => p.filePath !== file.filePath)
+                            )
+                          }
+                          className="rounded p-1 text-slate-400 hover:text-rose-600"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 

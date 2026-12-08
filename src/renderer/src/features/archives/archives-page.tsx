@@ -1,26 +1,37 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   CheckCircle2,
+  Download,
   FileSpreadsheet,
   FileText,
+  Paperclip,
   Pencil,
   Plus,
   Search,
-  Trash2
+  Trash2,
+  Upload
 } from 'lucide-react'
-import type { ArchiveRecord } from '../../../../shared/types'
+import type { ArchiveAttachment, ArchiveRecord, ParsedCsvFile } from '../../../../shared/types'
+import { CsvImportModal } from '../../components/ui/csv-import-modal'
 import { IconArchiveFolder } from '../../components/ui/studio-icons'
 import { useAppStore } from '../../stores/use-app-store'
 import { cn } from '../../utils/cn'
-import { calculateJra, type JraStatusKind } from '../../utils/jra-calculator'
+import { calculateJra } from '../../utils/jra-calculator'
 import { ArchiveFormModal } from './archive-form-modal'
-import { buildArchiveReportPdfHtml } from './archive-report-template'
+import {
+  buildAnriDisposalPdfHtml,
+  buildArchiveReportPdfHtml,
+  type AnriDisposalKind
+} from './archive-report-template'
 
-type StatusFilter = 'all' | JraStatusKind
+type StatusFilter = 'all' | 'aktif' | 'inaktif' | 'usul-musnah' | 'usul-serah' | 'dinilai-kembali'
 
 export function ArchivesPage(): React.JSX.Element {
   const { settings, refreshDbInfo } = useAppStore()
   const [archives, setArchives] = useState<ArchiveRecord[]>([])
+  const [attachmentsByArchive, setAttachmentsByArchive] = useState<
+    Record<number, ArchiveAttachment[]>
+  >({})
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
@@ -29,6 +40,8 @@ export function ArchivesPage(): React.JSX.Element {
   const [exportingCsv, setExportingCsv] = useState(false)
   const [exportingPdf, setExportingPdf] = useState(false)
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [parsedCsv, setParsedCsv] = useState<ParsedCsvFile | null>(null)
+  const [importModalOpen, setImportModalOpen] = useState(false)
 
   const showNotice = useCallback((type: 'success' | 'error', text: string) => {
     setNotice({ type, text })
@@ -37,12 +50,25 @@ export function ArchivesPage(): React.JSX.Element {
 
   const loadArchives = useCallback(async (query = '') => {
     setLoading(true)
-    const res = await window.laStudio.archives.list(query)
+    const [res, attRes] = await Promise.all([
+      window.laStudio.archives.list(query),
+      window.laStudio.archives.listAllAttachments()
+    ])
     if (res.success && res.data) {
       setArchives(res.data)
     }
+    if (attRes.success && attRes.data) {
+      setAttachmentsByArchive(attRes.data)
+    }
     setLoading(false)
   }, [])
+
+  const handleOpenAttachment = async (filePath: string): Promise<void> => {
+    const res = await window.laStudio.archives.openAttachment(filePath)
+    if (!res.success) {
+      showNotice('error', res.message)
+    }
+  }
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -61,22 +87,55 @@ export function ArchivesPage(): React.JSX.Element {
   )
 
   const stats = useMemo(() => {
+    const currentYear = new Date().getFullYear()
     let aktif = 0
     let inaktif = 0
-    let tindakLanjut = 0
+    let inaktifThisYear = 0
+    let usulMusnah = 0
+    let usulSerah = 0
+    let dinilaiKembali = 0
+
     for (const entry of enriched) {
-      if (entry.jra.status === 'aktif') aktif += 1
-      else if (entry.jra.status === 'inaktif') inaktif += 1
-      else tindakLanjut += 1
+      if (entry.jra.status === 'aktif') {
+        aktif += 1
+      } else if (entry.jra.status === 'inaktif') {
+        inaktif += 1
+        if (currentYear === entry.jra.activeUntilYear + 1) {
+          inaktifThisYear += 1
+        }
+      } else if (entry.item.finalAction === 'Permanen') {
+        usulSerah += 1
+      } else if (entry.item.finalAction === 'Dinilai Kembali') {
+        dinilaiKembali += 1
+      } else {
+        usulMusnah += 1
+      }
     }
-    return { total: enriched.length, aktif, inaktif, tindakLanjut }
+    return {
+      total: enriched.length,
+      aktif,
+      inaktif,
+      inaktifThisYear,
+      usulMusnah,
+      usulSerah,
+      dinilaiKembali
+    }
   }, [enriched])
 
   const visibleEntries = useMemo(
     () =>
-      statusFilter === 'all'
-        ? enriched
-        : enriched.filter((entry) => entry.jra.status === statusFilter),
+      enriched.filter((entry) => {
+        if (statusFilter === 'all') return true
+        if (statusFilter === 'aktif') return entry.jra.status === 'aktif'
+        if (statusFilter === 'inaktif') return entry.jra.status === 'inaktif'
+        if (statusFilter === 'usul-musnah') {
+          return entry.jra.status === 'tindak-lanjut' && entry.item.finalAction === 'Musnah'
+        }
+        if (statusFilter === 'usul-serah') {
+          return entry.jra.status === 'tindak-lanjut' && entry.item.finalAction === 'Permanen'
+        }
+        return entry.jra.status === 'tindak-lanjut' && entry.item.finalAction === 'Dinilai Kembali'
+      }),
     [enriched, statusFilter]
   )
 
@@ -110,6 +169,25 @@ export function ArchivesPage(): React.JSX.Element {
     }
   }
 
+  const handlePickImportCsv = async (): Promise<void> => {
+    const res = await window.laStudio.system.pickCsv()
+    if (res.success && res.data) {
+      setParsedCsv(res.data)
+      setImportModalOpen(true)
+    } else if (res.message !== 'Pemilihan file dibatalkan.') {
+      showNotice('error', res.message)
+    }
+  }
+
+  const handleDownloadTemplate = async (): Promise<void> => {
+    const res = await window.laStudio.archives.downloadTemplate()
+    if (res.success && res.data) {
+      showNotice('success', `${res.message} (${res.data.filePath})`)
+    } else if (res.message !== 'Unduh template dibatalkan.') {
+      showNotice('error', res.message)
+    }
+  }
+
   const handleExportPdf = async (): Promise<void> => {
     if (visibleEntries.length === 0) {
       showNotice('error', 'Tidak ada data arsip untuk dicetak ke PDF.')
@@ -124,7 +202,11 @@ export function ArchivesPage(): React.JSX.Element {
           ? 'ARSIP AKTIF'
           : statusFilter === 'inaktif'
             ? 'ARSIP INAKTIF'
-            : 'SIAP TINDAK LANJUT / PENYUSUTAN'
+            : statusFilter === 'usul-musnah'
+              ? 'SIAP USUL MUSNAH'
+              : statusFilter === 'usul-serah'
+                ? 'SIAP USUL SERAH (PERMANEN)'
+                : 'PERLU DINILAI KEMBALI'
 
     const html = buildArchiveReportPdfHtml(
       visibleEntries.map((e) => e.item),
@@ -153,9 +235,54 @@ export function ArchivesPage(): React.JSX.Element {
     }
   }
 
+  const handleExportAnriDisposal = async (kind: AnriDisposalKind): Promise<void> => {
+    const eligible = enriched
+      .filter((e) =>
+        kind === 'usul-musnah'
+          ? e.jra.status === 'tindak-lanjut' && e.item.finalAction === 'Musnah'
+          : e.jra.status === 'tindak-lanjut' && e.item.finalAction === 'Permanen'
+      )
+      .map((e) => e.item)
+
+    if (eligible.length === 0) {
+      showNotice(
+        'error',
+        kind === 'usul-musnah'
+          ? 'Belum ada arsip yang melewati masa retensi dengan nasib akhir Musnah.'
+          : 'Belum ada arsip yang melewati masa retensi dengan nasib akhir Permanen.'
+      )
+      return
+    }
+
+    setExportingPdf(true)
+    const html = buildAnriDisposalPdfHtml(eligible, kind, {
+      institutionName: settings.institutionName,
+      unitName: settings.profile.unitName,
+      officerName: settings.profile.fullName,
+      officerRole: settings.profile.roleTitle,
+      officerId: settings.profile.employeeId,
+      city: settings.profile.city
+    })
+
+    const dateStamp = new Date().toISOString().slice(0, 10)
+    const res = await window.laStudio.system.exportPdf({
+      html,
+      defaultFileName: `anri-${kind}-${dateStamp}.pdf`,
+      landscape: false
+    })
+    setExportingPdf(false)
+
+    if (res.success) {
+      showNotice('success', res.message)
+    } else if (res.message !== 'Ekspor PDF dibatalkan.') {
+      showNotice('error', res.message)
+    }
+  }
+
   const filterCards: Array<{
     id: StatusFilter
     label: string
+    subLabel?: string
     count: number
     accentClass: string
   }> = [
@@ -174,14 +301,27 @@ export function ArchivesPage(): React.JSX.Element {
     {
       id: 'inaktif',
       label: 'Arsip Inaktif',
+      subLabel: stats.inaktifThisYear > 0 ? `+${stats.inaktifThisYear} thn ini` : undefined,
       count: stats.inaktif,
       accentClass: 'text-amber-600 dark:text-amber-400'
     },
     {
-      id: 'tindak-lanjut',
-      label: 'Siap Tindak Lanjut',
-      count: stats.tindakLanjut,
+      id: 'usul-musnah',
+      label: 'Siap Usul Musnah',
+      count: stats.usulMusnah,
       accentClass: 'text-rose-600 dark:text-rose-400'
+    },
+    {
+      id: 'usul-serah',
+      label: 'Usul Serah (Permanen)',
+      count: stats.usulSerah,
+      accentClass: 'text-sky-600 dark:text-sky-400'
+    },
+    {
+      id: 'dinilai-kembali',
+      label: 'Dinilai Kembali',
+      count: stats.dinilaiKembali,
+      accentClass: 'text-purple-600 dark:text-purple-400'
     }
   ]
 
@@ -202,7 +342,7 @@ export function ArchivesPage(): React.JSX.Element {
       )}
 
       {/* Clickable JRA summary filter bar */}
-      <div className="la-panel grid divide-y divide-[var(--la-border)] overflow-hidden rounded-xl sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
+      <div className="la-panel grid divide-y divide-[var(--la-border)] overflow-hidden rounded-xl sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:grid-cols-6">
         {filterCards.map((card) => {
           const active = statusFilter === card.id
           return (
@@ -211,25 +351,67 @@ export function ArchivesPage(): React.JSX.Element {
               type="button"
               onClick={() => setStatusFilter(card.id)}
               className={cn(
-                'flex items-center justify-between px-4 py-3.5 text-left transition-colors',
+                'flex items-center justify-between px-3.5 py-3 text-left transition-colors',
                 active
                   ? 'bg-[var(--la-archives-soft)]'
                   : 'bg-[var(--la-surface)] hover:bg-[var(--la-surface-subtle)]/70'
               )}
             >
               <div>
-                <p className="text-xs font-medium text-[var(--la-ink-muted)]">{card.label}</p>
-                <p className={cn('mt-0.5 font-mono text-xl font-bold tabular-nums', card.accentClass)}>
-                  {card.count}
-                </p>
+                <p className="text-[11px] font-medium text-[var(--la-ink-muted)]">{card.label}</p>
+                <div className="mt-0.5 flex items-baseline gap-1.5">
+                  <p className={cn('font-mono text-lg font-bold tabular-nums', card.accentClass)}>
+                    {card.count}
+                  </p>
+                  {card.subLabel && (
+                    <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                      {card.subLabel}
+                    </span>
+                  )}
+                </div>
               </div>
               {active && (
-                <span className="h-2 w-2 rounded-full bg-[var(--la-archives)]" aria-hidden="true" />
+                <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--la-archives)]" aria-hidden="true" />
               )}
             </button>
           )
         })}
       </div>
+
+      {/* ANRI Disposal Action Bar when eligible archives exist */}
+      {(stats.usulMusnah > 0 || stats.usulSerah > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-xs dark:border-amber-900/60 dark:bg-amber-950/30">
+          <span className="font-medium text-amber-900 dark:text-amber-200">
+            Tersedia arsip siap penyusutan (Standar ANRI):{' '}
+            <strong>{stats.usulMusnah} Usul Musnah</strong> •{' '}
+            <strong>{stats.usulSerah} Usul Serah</strong>
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {stats.usulMusnah > 0 && (
+              <button
+                type="button"
+                disabled={exportingPdf}
+                onClick={() => void handleExportAnriDisposal('usul-musnah')}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Buat Daftar Usul Musnah + BA (PDF)
+              </button>
+            )}
+            {stats.usulSerah > 0 && (
+              <button
+                type="button"
+                disabled={exportingPdf}
+                onClick={() => void handleExportAnriDisposal('usul-serah')}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Buat Daftar Usul Serah + BA (PDF)
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Toolbar */}
       <div className="la-panel flex flex-col gap-3 rounded-xl p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -245,6 +427,25 @@ export function ArchivesPage(): React.JSX.Element {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handlePickImportCsv()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface)] px-3 py-2 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-archives)] hover:text-[var(--la-ink)]"
+          >
+            <Upload className="h-3.5 w-3.5 text-[var(--la-archives)]" />
+            Impor CSV
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleDownloadTemplate()}
+            title="Unduh contoh file CSV agar format kolom langsung sesuai"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface-subtle)] px-2.5 py-2 text-xs font-medium text-[var(--la-ink-muted)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)]"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Template CSV
+          </button>
+
           <button
             type="button"
             disabled={exportingCsv || archives.length === 0}
@@ -356,6 +557,22 @@ export function ArchivesPage(): React.JSX.Element {
                         {item.itemCount} berkas • {item.developmentLevel}
                         {item.notes ? ` • ${item.notes}` : ''}
                       </div>
+                      {(attachmentsByArchive[item.id]?.length ?? 0) > 0 && (
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {attachmentsByArchive[item.id].map((att) => (
+                            <button
+                              key={att.id}
+                              type="button"
+                              onClick={() => void handleOpenAttachment(att.filePath)}
+                              title={`Buka file: ${att.filePath}`}
+                              className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300"
+                            >
+                              <Paperclip className="h-2.5 w-2.5 shrink-0" />
+                              <span className="max-w-[140px] truncate">{att.fileName}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-center font-medium text-slate-700 dark:text-slate-300">
                       {item.year}
@@ -430,6 +647,16 @@ export function ArchivesPage(): React.JSX.Element {
         nextSequence={archives.length + 1}
         onClose={() => setModalOpen(false)}
         onSaved={handleSaved}
+      />
+
+      <CsvImportModal
+        open={importModalOpen}
+        mode="archives"
+        parsedFile={parsedCsv}
+        onClose={() => setImportModalOpen(false)}
+        onPickAnotherFile={handlePickImportCsv}
+        onDownloadTemplate={handleDownloadTemplate}
+        onImported={handleSaved}
       />
     </div>
   )

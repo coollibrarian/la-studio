@@ -42,14 +42,17 @@ export function registerPrintIpc(): void {
 
         const pdfBuffer = await printWindow.webContents.printToPDF({
           printBackground: true,
+          preferCSSPageSize: Boolean(payload.preferCssPageSize),
           pageSize: 'A4',
           landscape: Boolean(payload.landscape),
-          margins: {
-            top: 0.35,
-            bottom: 0.35,
-            left: 0.35,
-            right: 0.35
-          }
+          margins: payload.zeroMargins
+            ? { top: 0, bottom: 0, left: 0, right: 0 }
+            : {
+                top: 0.35,
+                bottom: 0.35,
+                left: 0.35,
+                right: 0.35
+              }
         })
 
         writeFileSync(saveResult.filePath, pdfBuffer)

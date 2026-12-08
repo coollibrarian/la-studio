@@ -7,7 +7,9 @@ import { ArchivesPage } from './features/archives/archives-page'
 import { StudioHub } from './features/hub/studio-hub'
 import { CatalogPage } from './features/library/catalog-page'
 import { LabelsPage } from './features/library/labels-page'
+import { StockOpnamePage } from './features/library/stock-opname-page'
 import { ModuleManager } from './features/modules/module-manager'
+import { PdfToolkitPage } from './features/pdf-toolkit/pdf-toolkit-page'
 import { ProfilePage } from './features/profile/profile-page'
 import { RenamerPage } from './features/renamer/renamer-page'
 import { SettingsPage } from './features/settings/settings-page'
@@ -74,9 +76,11 @@ export function App(): React.JSX.Element {
           {activeRoute === 'settings' && <SettingsPage />}
           {activeRoute === 'library-catalog' && <CatalogPage />}
           {activeRoute === 'library-labels' && <LabelsPage />}
+          {activeRoute === 'library-stock-opname' && <StockOpnamePage />}
           {activeRoute === 'archives-list' && <ArchivesPage />}
           {activeRoute === 'archives-labels' && <ArchiveLabelsPage />}
           {activeRoute === 'renamer' && <RenamerPage />}
+          {activeRoute === 'pdf-toolkit' && <PdfToolkitPage />}
         </AppShell>
       )}
     </>

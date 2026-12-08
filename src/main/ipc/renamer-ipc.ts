@@ -5,8 +5,10 @@ import type {
   IpcResponse,
   RenameExecutionResult,
   RenamePair,
+  RenamePresetRecord,
   RenamerFileEntry
 } from '../../shared/types'
+import { getDatabase, persistDatabase } from '../db/database'
 
 const INVALID_WIN_FILENAME = /[<>:"/\\|?*]/
 
@@ -219,6 +221,115 @@ export function registerRenamerIpc(): void {
             error instanceof Error
               ? `Gagal mengubah nama file: ${error.message}`
               : 'Gagal mengubah nama file.'
+        }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'renamer:presets:list',
+    async (): Promise<IpcResponse<RenamePresetRecord[]>> => {
+      try {
+        const db = getDatabase()
+        const presets: RenamePresetRecord[] = []
+        const stmt = db.prepare('SELECT * FROM rename_presets ORDER BY id DESC')
+        try {
+          while (stmt.step()) {
+            const row = stmt.getAsObject()
+            presets.push({
+              id: Number(row.id ?? 0),
+              label: String(row.label ?? ''),
+              pattern: String(row.pattern ?? ''),
+              customCode: String(row.custom_code ?? ''),
+              createdAt: String(row.created_at ?? ''),
+              updatedAt: String(row.updated_at ?? '')
+            })
+          }
+        } finally {
+          stmt.free()
+        }
+        return { success: true, data: presets, message: 'Preset pola rename dimuat.' }
+      } catch (error) {
+        return {
+          success: false,
+          data: null,
+          message: error instanceof Error ? error.message : 'Gagal memuat preset pola rename.'
+        }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'renamer:presets:upsert',
+    async (
+      _event,
+      payload: { label: string; pattern: string; customCode: string }
+    ): Promise<IpcResponse<RenamePresetRecord>> => {
+      try {
+        const label = payload.label.trim()
+        const pattern = payload.pattern.trim()
+        const customCode = payload.customCode.trim()
+        if (!label || !pattern) {
+          return { success: false, data: null, message: 'Nama preset dan pola wajib diisi.' }
+        }
+
+        const db = getDatabase()
+        db.run(
+          `INSERT INTO rename_presets (label, pattern, custom_code, created_at, updated_at)
+           VALUES (?, ?, ?, datetime('now'), datetime('now'))
+           ON CONFLICT(label) DO UPDATE SET
+             pattern = excluded.pattern,
+             custom_code = excluded.custom_code,
+             updated_at = datetime('now')`,
+          [label, pattern, customCode]
+        )
+        persistDatabase()
+
+        const stmt = db.prepare('SELECT * FROM rename_presets WHERE label = ?')
+        stmt.bind([label])
+        try {
+          if (stmt.step()) {
+            const row = stmt.getAsObject()
+            return {
+              success: true,
+              data: {
+                id: Number(row.id ?? 0),
+                label: String(row.label ?? ''),
+                pattern: String(row.pattern ?? ''),
+                customCode: String(row.custom_code ?? ''),
+                createdAt: String(row.created_at ?? ''),
+                updatedAt: String(row.updated_at ?? '')
+              },
+              message: `Preset "${label}" berhasil disimpan ke database.`
+            }
+          }
+          throw new Error('Gagal membaca preset yang disimpan.')
+        } finally {
+          stmt.free()
+        }
+      } catch (error) {
+        return {
+          success: false,
+          data: null,
+          message: error instanceof Error ? error.message : 'Gagal menyimpan preset pola rename.'
+        }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'renamer:presets:delete',
+    async (_event, id: number): Promise<IpcResponse<null>> => {
+      try {
+        const db = getDatabase()
+        db.run('DELETE FROM rename_presets WHERE id = ?', [id])
+        persistDatabase()
+        return { success: true, data: null, message: 'Preset pola rename dihapus.' }
+      } catch (error) {
+        return {
+          success: false,
+          data: null,
+          message: error instanceof Error ? error.message : 'Gagal menghapus preset pola rename.'
         }
       }
     }

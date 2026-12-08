@@ -14,9 +14,11 @@ export type RouteId =
   | 'hub'
   | 'library-catalog'
   | 'library-labels'
+  | 'library-stock-opname'
   | 'archives-list'
   | 'archives-labels'
   | 'renamer'
+  | 'pdf-toolkit'
   | 'profile'
   | 'modules'
   | 'settings'
@@ -67,6 +69,27 @@ export interface DatabaseInfo {
   archivesCount: number
 }
 
+export interface DatabaseBackupResult {
+  filePath: string
+  sizeBytes: number
+  booksCount: number
+  archivesCount: number
+}
+
+export interface DatabaseRestorePreview {
+  filePath: string
+  fileName: string
+  sizeBytes: number
+  booksCount: number
+  archivesCount: number
+}
+
+export interface DatabaseRestoreResult {
+  backupCopyPath: string
+  booksCount: number
+  archivesCount: number
+}
+
 export interface CustomMetadataField {
   key: string
   value: string
@@ -112,17 +135,188 @@ export interface IsbnLookupResult {
   source: 'Google Books' | 'OpenLibrary'
 }
 
-export type BookExportFormat = 'slims-csv' | 'excel-csv'
+export type BookExportFormat = 'slims-csv' | 'excel-csv' | 'inlislite-csv' | 'marc21-mrk'
+
+export type BatchDuplicateMode = 'increment-copies' | 'skip' | 'allow'
+
+export interface BatchIsbnLookupItem {
+  isbn: string
+  found: boolean
+  title: string
+  author: string
+  publisher: string
+  publishYear: string
+  source: 'Google Books' | 'OpenLibrary' | 'Manual'
+  existsInCatalog: boolean
+  message: string
+}
+
+export interface BatchIsbnProgress {
+  completed: number
+  total: number
+  currentIsbn: string
+  item: BatchIsbnLookupItem
+}
+
+export interface BatchBookSaveResult {
+  insertedCount: number
+  incrementedCount: number
+  skippedCount: number
+  invalidCount: number
+}
+
+export type StockOpnameSessionStatus = 'active' | 'completed'
+export type StockOpnameItemStatus = 'found' | 'missing' | 'damaged' | 'unregistered'
+
+export interface StockOpnameSession {
+  id: number
+  name: string
+  notes: string
+  status: StockOpnameSessionStatus
+  totalBooks: number
+  foundCount: number
+  missingCount: number
+  damagedCount: number
+  unregisteredCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface StockOpnameItem {
+  id: number
+  sessionId: number
+  bookId: number | null
+  barcode: string
+  titleSnapshot: string
+  callNumberSnapshot: string
+  status: StockOpnameItemStatus
+  scannedAt: string
+  notes: string
+}
+
+export interface StockOpnameScanResult {
+  outcome: 'found' | 'already-scanned' | 'unregistered'
+  item: StockOpnameItem
+  message: string
+}
+
+export interface ArchiveAttachment {
+  id: number
+  archiveId: number
+  filePath: string
+  fileName: string
+  sizeBytes: number
+  createdAt: string
+}
+
+export interface RenamePresetRecord {
+  id: number
+  label: string
+  pattern: string
+  customCode: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PdfFileEntry {
+  filePath: string
+  fileName: string
+  sizeBytes: number
+  pageCount: number
+}
+
+export interface ImageFileEntry {
+  filePath: string
+  fileName: string
+  sizeBytes: number
+  extension: string
+}
+
+export type PdfPageSizePreset = 'a4' | 'f4' | 'original'
+export type PdfOrientation = 'portrait' | 'landscape'
+
+export interface PdfOperationResult {
+  outputPaths: string[]
+  outputFiles: RenamerFileEntry[]
+  totalPages: number
+  originalBytes?: number
+  outputBytes?: number
+}
+
+export interface WorkspaceInfo {
+  id: string
+  name: string
+  description: string
+  dbFileName: string
+  createdAt: string
+}
+
+export interface WorkspacesState {
+  activeWorkspaceId: string
+  workspaces: WorkspaceInfo[]
+}
 
 export interface ExportResult {
   filePath: string
   rowCount: number
 }
 
+export interface ParsedCsvFile {
+  filePath: string
+  fileName: string
+  delimiter: ',' | ';'
+  headers: string[]
+  rows: string[][]
+}
+
+export interface BulkImportResult {
+  importedCount: number
+  skippedDuplicates: number
+  invalidCount: number
+}
+
+export interface DdcDictionaryEntry {
+  id: number
+  code: string
+  label: string
+  examples: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DdcDictionaryInput {
+  code: string
+  label: string
+  examples: string
+}
+
+export interface JraDictionaryEntry {
+  id: number
+  classificationCode: string
+  seriesName: string
+  retentionActive: number
+  retentionInactive: number
+  finalAction: ArchiveFinalAction
+  notes: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface JraDictionaryInput {
+  classificationCode: string
+  seriesName: string
+  retentionActive: number
+  retentionInactive: number
+  finalAction: ArchiveFinalAction
+  notes: string
+}
+
 export interface PdfExportPayload {
   html: string
   defaultFileName: string
   landscape?: boolean
+  preferCssPageSize?: boolean
+  zeroMargins?: boolean
 }
 
 export interface PdfExportResult {

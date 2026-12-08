@@ -1,5 +1,13 @@
 import type { ComponentType } from 'react'
-import { Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
+import {
+  ClipboardCheck,
+  FileStack,
+  Layers,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Sun
+} from 'lucide-react'
 import type { RouteId } from '../../../../shared/types'
 import { useAppStore } from '../../stores/use-app-store'
 import { cn } from '../../utils/cn'
@@ -30,7 +38,15 @@ interface NavGroup {
 }
 
 export function Sidebar(): React.JSX.Element {
-  const { settings, activeRoute, setRoute, toggleSidebar, setTheme } = useAppStore()
+  const {
+    settings,
+    workspacesState,
+    activeRoute,
+    setRoute,
+    toggleSidebar,
+    setTheme,
+    switchActiveWorkspace
+  } = useAppStore()
   const t = useI18n()
   const collapsed = settings.sidebarCollapsed
   const hasLibrary = settings.enabledModules.includes('library')
@@ -48,7 +64,13 @@ export function Sidebar(): React.JSX.Element {
       title: t.nav.librarian,
       items: [
         { id: 'library-catalog', label: t.nav.catalog, icon: IconCatalogBook, domain: 'library' },
-        { id: 'library-labels', label: t.nav.bookLabels, icon: IconSpineBarcode, domain: 'library' }
+        { id: 'library-labels', label: t.nav.bookLabels, icon: IconSpineBarcode, domain: 'library' },
+        {
+          id: 'library-stock-opname',
+          label: t.nav.stockOpname,
+          icon: ClipboardCheck,
+          domain: 'library'
+        }
       ]
     })
   }
@@ -75,7 +97,10 @@ export function Sidebar(): React.JSX.Element {
 
   groups.push({
     title: t.nav.utilities,
-    items: [{ id: 'renamer', label: t.nav.renamer, icon: IconBatchRename, domain: 'utility' }]
+    items: [
+      { id: 'renamer', label: t.nav.renamer, icon: IconBatchRename, domain: 'utility' },
+      { id: 'pdf-toolkit', label: t.nav.pdfToolkit, icon: FileStack, domain: 'utility' }
+    ]
   })
 
   const isDark = settings.theme === 'dark'
@@ -148,6 +173,37 @@ export function Sidebar(): React.JSX.Element {
           >
             <PanelLeftOpen className="h-4 w-4" />
           </button>
+        </div>
+      )}
+
+      {/* Workspace Switcher (when expanded) */}
+      {!collapsed && (
+        <div className="border-b border-[var(--la-border)] px-2.5 py-2.5">
+          <div className="mb-1 flex items-center justify-between px-1">
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-wider text-[var(--la-ink-muted)] uppercase">
+              <Layers className="h-3 w-3 text-[var(--la-accent)]" />
+              Workspace
+            </span>
+            <button
+              type="button"
+              onClick={() => setRoute('settings')}
+              className="text-[10px] font-medium text-[var(--la-accent)] hover:underline"
+            >
+              + Baru
+            </button>
+          </div>
+          <select
+            aria-label="Pilih Workspace Aktif"
+            value={workspacesState.activeWorkspaceId}
+            onChange={(e) => void switchActiveWorkspace(e.target.value)}
+            className="la-input w-full rounded-md bg-[var(--la-surface)] px-2 py-1.5 text-xs font-medium text-[var(--la-ink)]"
+          >
+            {workspacesState.workspaces.map((ws) => (
+              <option key={ws.id} value={ws.id}>
+                {ws.name}
+              </option>
+            ))}
+          </select>
         </div>
       )}
 

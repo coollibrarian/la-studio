@@ -1,4 +1,11 @@
-import type { BookInput, BookRecord, CustomMetadataField } from '../../shared/types'
+import type {
+  BatchBookSaveResult,
+  BatchDuplicateMode,
+  BookInput,
+  BookRecord,
+  BulkImportResult,
+  CustomMetadataField
+} from '../../shared/types'
 import { getDatabase, persistDatabase } from './database'
 
 function parseCustomMetadata(raw: unknown): CustomMetadataField[] {
@@ -177,4 +184,208 @@ export function deleteBook(id: number): void {
   const db = getDatabase()
   db.run('DELETE FROM books WHERE id = ?', [id])
   persistDatabase()
+}
+
+function normalizeIsbnKey(isbn: string): string {
+  return isbn.replace(/[^0-9A-Za-z]/g, '').toUpperCase()
+}
+
+export function bulkCreateBooks(
+  inputs: BookInput[],
+  skipDuplicates = true
+): BulkImportResult {
+  const db = getDatabase()
+  const existingIsbns = new Set<string>()
+
+  if (skipDuplicates) {
+    const stmt = db.prepare("SELECT isbn FROM books WHERE isbn IS NOT NULL AND TRIM(isbn) != ''")
+    try {
+      while (stmt.step()) {
+        const row = stmt.getAsObject()
+        const norm = normalizeIsbnKey(String(row.isbn ?? ''))
+        if (norm) existingIsbns.add(norm)
+      }
+    } finally {
+      stmt.free()
+    }
+  }
+
+  let importedCount = 0
+  let skippedDuplicates = 0
+  let invalidCount = 0
+
+  db.run('BEGIN TRANSACTION')
+  try {
+    const insertStmt = db.prepare(
+      `INSERT INTO books (
+        isbn, title, author, publisher, publish_year,
+        ddc_class, call_number, barcode, copies, notes, custom_metadata,
+        created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`
+    )
+
+    try {
+      for (const input of inputs) {
+        const title = input.title.trim()
+        if (!title) {
+          invalidCount += 1
+          continue
+        }
+
+        const isbn = input.isbn.trim()
+        const normIsbn = normalizeIsbnKey(isbn)
+        if (skipDuplicates && normIsbn && existingIsbns.has(normIsbn)) {
+          skippedDuplicates += 1
+          continue
+        }
+
+        insertStmt.run([
+          isbn,
+          title,
+          input.author.trim(),
+          input.publisher.trim(),
+          input.publishYear.trim(),
+          input.ddcClass.trim(),
+          input.callNumber.trim(),
+          input.barcode.trim(),
+          Math.max(1, Math.floor(input.copies || 1)),
+          input.notes.trim(),
+          serializeCustomMetadata(input.customMetadata)
+        ])
+
+        if (normIsbn) {
+          existingIsbns.add(normIsbn)
+        }
+        importedCount += 1
+      }
+    } finally {
+      insertStmt.free()
+    }
+
+    db.run('COMMIT')
+  } catch (error) {
+    db.run('ROLLBACK')
+    throw error
+  }
+
+  persistDatabase()
+  return { importedCount, skippedDuplicates, invalidCount }
+}
+
+export function getExistingIsbnSet(): Set<string> {
+  const db = getDatabase()
+  const existing = new Set<string>()
+  const stmt = db.prepare("SELECT isbn FROM books WHERE isbn IS NOT NULL AND TRIM(isbn) != ''")
+  try {
+    while (stmt.step()) {
+      const row = stmt.getAsObject()
+      const norm = normalizeIsbnKey(String(row.isbn ?? ''))
+      if (norm) existing.add(norm)
+    }
+  } finally {
+    stmt.free()
+  }
+  return existing
+}
+
+export function bulkSaveBatchBooks(
+  inputs: BookInput[],
+  duplicateMode: BatchDuplicateMode = 'increment-copies'
+): BatchBookSaveResult {
+  const db = getDatabase()
+  const existingByIsbn = new Map<string, number>()
+
+  if (duplicateMode !== 'allow') {
+    const stmt = db.prepare("SELECT id, isbn FROM books WHERE isbn IS NOT NULL AND TRIM(isbn) != ''")
+    try {
+      while (stmt.step()) {
+        const row = stmt.getAsObject()
+        const norm = normalizeIsbnKey(String(row.isbn ?? ''))
+        if (norm) existingByIsbn.set(norm, Number(row.id ?? 0))
+      }
+    } finally {
+      stmt.free()
+    }
+  }
+
+  let insertedCount = 0
+  let incrementedCount = 0
+  let skippedCount = 0
+  let invalidCount = 0
+
+  db.run('BEGIN TRANSACTION')
+  try {
+    const insertStmt = db.prepare(
+      `INSERT INTO books (
+        isbn, title, author, publisher, publish_year,
+        ddc_class, call_number, barcode, copies, notes, custom_metadata,
+        created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`
+    )
+    const incrementStmt = db.prepare(
+      `UPDATE books SET copies = copies + ?, updated_at = datetime('now') WHERE id = ?`
+    )
+
+    try {
+      for (const input of inputs) {
+        const title = input.title.trim()
+        if (!title) {
+          invalidCount += 1
+          continue
+        }
+
+        const isbn = input.isbn.trim()
+        const normIsbn = normalizeIsbnKey(isbn)
+        const addCopies = Math.max(1, Math.floor(input.copies || 1))
+
+        if (normIsbn && duplicateMode !== 'allow' && existingByIsbn.has(normIsbn)) {
+          if (duplicateMode === 'increment-copies') {
+            const existingId = existingByIsbn.get(normIsbn)!
+            incrementStmt.run([addCopies, existingId])
+            incrementedCount += 1
+          } else {
+            skippedCount += 1
+          }
+          continue
+        }
+
+        insertStmt.run([
+          isbn,
+          title,
+          input.author.trim(),
+          input.publisher.trim(),
+          input.publishYear.trim(),
+          input.ddcClass.trim(),
+          input.callNumber.trim(),
+          input.barcode.trim(),
+          addCopies,
+          input.notes.trim(),
+          serializeCustomMetadata(input.customMetadata)
+        ])
+
+        if (normIsbn && duplicateMode !== 'allow') {
+          const idStmt = db.prepare('SELECT last_insert_rowid() as id')
+          try {
+            if (idStmt.step()) {
+              existingByIsbn.set(normIsbn, Number(idStmt.getAsObject().id ?? 0))
+            }
+          } finally {
+            idStmt.free()
+          }
+        }
+        insertedCount += 1
+      }
+    } finally {
+      insertStmt.free()
+      incrementStmt.free()
+    }
+
+    db.run('COMMIT')
+  } catch (error) {
+    db.run('ROLLBACK')
+    throw error
+  }
+
+  persistDatabase()
+  return { insertedCount, incrementedCount, skippedCount, invalidCount }
 }

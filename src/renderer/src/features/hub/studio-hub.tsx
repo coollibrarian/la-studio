@@ -1,6 +1,6 @@
-import type { ComponentType } from 'react'
-import { ArrowRight } from 'lucide-react'
-import type { RouteId } from '../../../../shared/types'
+import { useEffect, useMemo, useState, type ComponentType } from 'react'
+import { ArrowRight, CalendarClock, ClipboardCheck, FileStack } from 'lucide-react'
+import type { ArchiveRecord, RouteId } from '../../../../shared/types'
 import {
   IconArchiveBox,
   IconArchiveFolder,
@@ -12,6 +12,7 @@ import {
 import { useAppStore } from '../../stores/use-app-store'
 import { cn } from '../../utils/cn'
 import { useI18n } from '../../utils/i18n'
+import { calculateJra } from '../../utils/jra-calculator'
 
 interface ToolEntry {
   route: RouteId
@@ -48,8 +49,15 @@ const LIBRARY_SECTION: WorkbenchSection = {
       route: 'library-labels',
       title: 'Generator Nomor Panggil & Label',
       description: 'Panduan 100 Divisi DDC + kelas populer, susun Call Number, cetak stiker punggung & barcode.',
-      outputHint: 'PDF A4 + Code-39',
+      outputHint: 'PDF A4 / Thermal + DDC Color',
       icon: IconSpineBarcode
+    },
+    {
+      route: 'library-stock-opname',
+      title: 'Stock Opname (Inventarisasi Koleksi)',
+      description: 'Scan barcode buku di rak untuk mencocokkan katalog lokal & buat Berita Acara inventarisasi.',
+      outputHint: 'Scanner + PDF/CSV',
+      icon: ClipboardCheck
     }
   ]
 }
@@ -91,6 +99,13 @@ const UTILITY_SECTION: WorkbenchSection = {
       description: 'Rapikan nama ratusan file scan surat PDF atau koleksi e-book dengan pola kustom & Undo aman.',
       outputHint: 'Rename Massal + Undo',
       icon: IconBatchRename
+    },
+    {
+      route: 'pdf-toolkit',
+      title: 'PDF Toolkit Offline',
+      description: 'Gabung PDF, pisah halaman, konversi foto/scan ke PDF (A4/F4), dan kompresi ringan 100% lokal.',
+      outputHint: 'Merge / Split / Img2PDF',
+      icon: FileStack
     }
   ]
 }
@@ -100,6 +115,48 @@ export function StudioHub(): React.JSX.Element {
   const t = useI18n()
   const hasLibrary = settings.enabledModules.includes('library')
   const hasArchives = settings.enabledModules.includes('archives')
+  const [archivesList, setArchivesList] = useState<ArchiveRecord[]>([])
+
+  useEffect(() => {
+    if (!hasArchives) return
+    void window.laStudio.archives.list().then((res) => {
+      if (res.success && res.data) setArchivesList(res.data)
+    })
+  }, [hasArchives, dbInfo?.archivesCount])
+
+  const jraSummary = useMemo(() => {
+    const currentYear = new Date().getFullYear()
+    let aktif = 0
+    let inaktifThisYear = 0
+    let inaktifTotal = 0
+    let usulMusnah = 0
+    let usulSerah = 0
+    let dinilaiKembali = 0
+
+    for (const item of archivesList) {
+      const calc = calculateJra(
+        item.year,
+        item.retentionActive,
+        item.retentionInactive,
+        item.finalAction,
+        currentYear
+      )
+      if (calc.status === 'aktif') {
+        aktif += 1
+      } else if (calc.status === 'inaktif') {
+        inaktifTotal += 1
+        if (currentYear === calc.activeUntilYear + 1) {
+          inaktifThisYear += 1
+        }
+      } else {
+        if (item.finalAction === 'Permanen') usulSerah += 1
+        else if (item.finalAction === 'Dinilai Kembali') dinilaiKembali += 1
+        else usulMusnah += 1
+      }
+    }
+
+    return { aktif, inaktifTotal, inaktifThisYear, usulMusnah, usulSerah, dinilaiKembali }
+  }, [archivesList])
 
   const sections: WorkbenchSection[] = [
     ...(hasLibrary ? [LIBRARY_SECTION] : []),
@@ -166,6 +223,78 @@ export function StudioHub(): React.JSX.Element {
           {t.hub.manageModules}
         </button>
       </section>
+
+      {/* JRA Tracker Summary Strip (when Archivist module is active & has archives) */}
+      {hasArchives && archivesList.length > 0 && (
+        <section className="la-panel overflow-hidden rounded-xl">
+          <div className="flex items-center justify-between border-b border-[var(--la-border)] px-5 py-3">
+            <div className="flex items-center gap-2">
+              <CalendarClock className="h-4 w-4 text-[var(--la-archives)]" />
+              <h2 className="text-xs font-semibold text-[var(--la-ink)]">
+                JRA Tracker Tahun {new Date().getFullYear()}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setRoute('archives-list')}
+              className="text-xs font-medium text-[var(--la-archives)] hover:underline"
+            >
+              Kelola & Buat Usul Musnah/Serah →
+            </button>
+          </div>
+          <div className="grid divide-y divide-[var(--la-border)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+            <button
+              type="button"
+              onClick={() => setRoute('archives-list')}
+              className="px-4 py-3 text-left transition-colors hover:bg-[var(--la-surface-subtle)]/60"
+            >
+              <div className="text-[11px] text-[var(--la-ink-muted)]">Arsip Aktif</div>
+              <div className="mt-0.5 font-mono text-lg font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
+                {jraSummary.aktif}
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRoute('archives-list')}
+              className="px-4 py-3 text-left transition-colors hover:bg-[var(--la-surface-subtle)]/60"
+            >
+              <div className="text-[11px] text-[var(--la-ink-muted)]">
+                Masa Inaktif{' '}
+                {jraSummary.inaktifThisYear > 0 && (
+                  <span className="font-semibold text-amber-600 dark:text-amber-400">
+                    (+{jraSummary.inaktifThisYear} thn ini)
+                  </span>
+                )}
+              </div>
+              <div className="mt-0.5 font-mono text-lg font-bold text-amber-600 tabular-nums dark:text-amber-400">
+                {jraSummary.inaktifTotal}
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRoute('archives-list')}
+              className="px-4 py-3 text-left transition-colors hover:bg-[var(--la-surface-subtle)]/60"
+            >
+              <div className="text-[11px] text-[var(--la-ink-muted)]">Siap Usul Musnah</div>
+              <div className="mt-0.5 font-mono text-lg font-bold text-rose-600 tabular-nums dark:text-rose-400">
+                {jraSummary.usulMusnah}
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRoute('archives-list')}
+              className="px-4 py-3 text-left transition-colors hover:bg-[var(--la-surface-subtle)]/60"
+            >
+              <div className="text-[11px] text-[var(--la-ink-muted)]">
+                Usul Serah / Dinilai Kembali
+              </div>
+              <div className="mt-0.5 font-mono text-lg font-bold text-sky-600 tabular-nums dark:text-sky-400">
+                {jraSummary.usulSerah + jraSummary.dinilaiKembali}
+              </div>
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Structured Workbench Directory Sections */}
       <div className="space-y-6">
