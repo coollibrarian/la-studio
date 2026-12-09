@@ -7,7 +7,7 @@ import {
   Keyboard,
   Lightbulb,
   Search,
-  Sparkles,
+  ShieldCheck,
   X
 } from 'lucide-react'
 import type { RouteId } from '../../../../shared/types'
@@ -590,7 +590,7 @@ export function StudioGuideModal({ open, onClose }: StudioGuideModalProps): Reac
               {tr('Pencarian Global & Lompat Menu', 'Global Search & Quick Jump')}
             </span>
             <span className="inline-flex items-center gap-1">
-              <Sparkles className="h-3.5 w-3.5 text-[var(--la-archives)]" />
+              <ShieldCheck className="h-3.5 w-3.5 text-[var(--la-archives)]" />
               {tr('100% Local-First & Bilingual (ID/EN)', '100% Local-First & Bilingual (ID/EN)')}
             </span>
           </div>

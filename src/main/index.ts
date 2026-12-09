@@ -22,12 +22,12 @@ function resolveAppIconPath(): string | undefined {
     ? [
         join(process.resourcesPath, 'resources', 'icon.ico'),
         join(process.resourcesPath, 'icon.ico'),
-        join(process.resourcesPath, 'resources', 'icon.jpg'),
-        join(process.resourcesPath, 'icon.jpg')
+        join(process.resourcesPath, 'resources', 'icon.png'),
+        join(process.resourcesPath, 'icon.png')
       ]
     : [
         join(__dirname, '../../resources/icon.ico'),
-        join(__dirname, '../../resources/icon.jpg')
+        join(__dirname, '../../resources/icon.png')
       ]
 
   return candidates.find((p) => existsSync(p))

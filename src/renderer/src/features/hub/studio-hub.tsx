@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState, type ComponentType } from 'react'
 import {
   ArrowRight,
+  ArrowUpRight,
   BarChart3,
-  BookOpenCheck,
   BookUser,
   CalendarClock,
   ClipboardCheck,
   FileOutput,
   FileStack,
   FolderSync,
+  LayoutGrid,
+  List,
   Map
 } from 'lucide-react'
 import type { ArchiveRecord, RouteId } from '../../../../shared/types'
@@ -17,211 +19,37 @@ import {
   IconArchiveFolder,
   IconBatchRename,
   IconCatalogBook,
-  IconModules,
   IconSpineBarcode
 } from '../../components/ui/studio-icons'
 import { useAppStore } from '../../stores/use-app-store'
 import { cn } from '../../utils/cn'
 import { useI18n, useLang } from '../../utils/i18n'
 import { calculateJra } from '../../utils/jra-calculator'
-import { StudioGuideModal } from './studio-guide-modal'
 
-interface ToolEntry {
+type HubCategory = 'all' | 'library' | 'archives' | 'utility'
+type HubViewMode = 'grid' | 'list'
+
+interface HubModuleCard {
   route: RouteId
+  category: Exclude<HubCategory, 'all'>
+  categoryLabel: string
   title: string
   description: string
   outputHint: string
   icon: ComponentType<{ className?: string }>
 }
 
-interface WorkbenchSection {
-  id: 'library' | 'archives' | 'utility'
-  title: string
-  subtitle: string
-  accentBg: string
-  accentText: string
-  items: ToolEntry[]
-}
-
-function buildLibrarySection(
-  tr: (id: string, en: string) => string,
-  circulationEnabled: boolean
-): WorkbenchSection {
-  const items: ToolEntry[] = [
-    {
-      route: 'library-catalog',
-      title: tr('Katalog Cepat & Ekspor SLiMS', 'Quick Catalog & SLiMS Export'),
-      description: tr(
-        'Tarik metadata buku via ISBN atau input manual, simpan lokal, ekspor CSV SLiMS 9 & Excel.',
-        'Fetch book metadata via ISBN or manual entry, save locally, and export to SLiMS 9 CSV & Excel.'
-      ),
-      outputHint: 'CSV SLiMS / Excel',
-      icon: IconCatalogBook
-    },
-    {
-      route: 'library-labels',
-      title: tr('Generator Nomor Panggil & Label', 'Call Number Generator & Labels'),
-      description: tr(
-        'Panduan 100 Divisi DDC + kelas populer, susun Call Number, cetak stiker punggung & barcode.',
-        '100 DDC Divisions directory + popular classes, build Call Numbers, and print spine & barcode stickers.'
-      ),
-      outputHint: 'PDF A4 / Thermal + DDC Color',
-      icon: IconSpineBarcode
-    },
-    {
-      route: 'library-stock-opname',
-      title: tr('Stock Opname (Inventarisasi Koleksi)', 'Stock Opname (Collection Inventory)'),
-      description: tr(
-        'Scan barcode buku di rak untuk mencocokkan katalog lokal & buat Berita Acara inventarisasi.',
-        'Scan shelf book barcodes against your local catalog and generate inventory reports.'
-      ),
-      outputHint: 'Scanner + PDF/CSV',
-      icon: ClipboardCheck
-    }
-  ]
-
-  if (circulationEnabled) {
-    items.push({
-      route: 'library-circulation',
-      title: tr('Sirkulasi Ringan & Kartu Anggota', 'Light Circulation & Member Cards'),
-      description: tr(
-        'Catat peminjaman/pengembalian buku, hitung denda keterlambatan otomatis, dan cetak kartu anggota.',
-        'Track book loans/returns, calculate overdue fines automatically, and print member ID cards.'
-      ),
-      outputHint: 'Loans + ID Cards PDF',
-      icon: BookUser
-    })
-  }
-
-  items.push({
-    route: 'library-stats',
-    title: tr('Statistik Koleksi & Akreditasi DDC', 'Collection Stats & DDC Accreditation'),
-    description: tr(
-      'Visualisasi sebaran koleksi per 10 kelas utama DDC (000–900) dan laporan borang akreditasi.',
-      'Visualize collection distribution across 10 DDC classes (000–900) and export accreditation reports.'
-    ),
-    outputHint: 'DDC Chart + PDF',
-    icon: BarChart3
-  })
-
-  return {
-    id: 'library',
-    title: tr('Modul Pustakawan', 'Librarian Module'),
-    subtitle: tr(
-      'Pengolahan Koleksi Perpustakaan & Integrasi SLiMS',
-      'Library Collection Processing & SLiMS Integration'
-    ),
-    accentBg: 'bg-[var(--la-library-soft)]',
-    accentText: 'text-[var(--la-library)]',
-    items
-  }
-}
-
-function buildArchivesSection(tr: (id: string, en: string) => string): WorkbenchSection {
-  return {
-    id: 'archives',
-    title: tr('Modul Arsiparis', 'Archivist Module'),
-    subtitle: tr(
-      'Pemberkasan Arsip Instansi & Jadwal Retensi',
-      'Institutional Archive Filing & Retention Schedules'
-    ),
-    accentBg: 'bg-[var(--la-archives-soft)]',
-    accentText: 'text-[var(--la-archives)]',
-    items: [
-      {
-        route: 'archives-list',
-        title: tr('Daftar Arsip & Kalkulator JRA', 'Archive Register & JRA Calculator'),
-        description: tr(
-          'Catat berkas arsip, pantau status Aktif / Inaktif / Usul Musnah otomatis, ekspor laporan.',
-          'Record archive files, track Active / Inactive / Disposal statuses automatically, and export reports.'
-        ),
-        outputHint: 'Excel CSV / PDF A4',
-        icon: IconArchiveFolder
-      },
-      {
-        route: 'archives-labels',
-        title: tr('Cetak Label Boks & Map Arsip', 'Box & Folder Label Printer'),
-        description: tr(
-          'Kelompokkan berkas per Nomor Boks secara otomatis dan cetak stiker kardus boks serta map.',
-          'Group records automatically by Box Number and print standard box and hanging folder labels.'
-        ),
-        outputHint: tr('PDF Siap Tempel', 'Print-ready PDF'),
-        icon: IconArchiveBox
-      },
-      {
-        route: 'archives-loans',
-        title: tr('Bon Pinjam Arsip Fisik (Out-Card)', 'Physical Archive Loans (Out-Card)'),
-        description: tr(
-          'Catat keluar-masuk berkas fisik, pantau jatuh tempo, dan cetak Kartu Keluar Arsip (Out-Card PDF).',
-          'Track physical file checkouts, monitor due dates, and print official Out-Card PDF slips.'
-        ),
-        outputHint: 'Out-Card PDF',
-        icon: FileOutput
-      },
-      {
-        route: 'archives-depot',
-        title: tr('Peta Rak & Kapasitas Boks (Depot Map)', 'Depot Rack & Box Capacity Map'),
-        description: tr(
-          'Visualisasi rak, kapasitas isi setiap boks, dan inspeksi cepat berkas di dalam depot arsip.',
-          'Visualize storage racks, per-box fill capacity, and quickly inspect archive contents.'
-        ),
-        outputHint: tr('Visualisasi Depot', 'Depot Map'),
-        icon: Map
-      }
-    ]
-  }
-}
-
-function buildUtilitySection(tr: (id: string, en: string) => string): WorkbenchSection {
-  return {
-    id: 'utility',
-    title: tr('Utilitas Studio', 'Studio Utilities'),
-    subtitle: tr('Alat bantu pengolahan file lintas bidang', 'Cross-discipline file processing utilities'),
-    accentBg: 'bg-[var(--la-utility-soft)]',
-    accentText: 'text-[var(--la-utility)]',
-    items: [
-      {
-        route: 'renamer',
-        title: 'Batch File Renamer',
-        description: tr(
-          'Rapikan nama ratusan file scan surat PDF atau koleksi e-book dengan pola kustom & Undo aman.',
-          'Batch rename hundreds of scanned PDF letters or e-book files with custom patterns & safe Undo.'
-        ),
-        outputHint: tr('Rename Massal + Undo', 'Batch Rename + Undo'),
-        icon: IconBatchRename
-      },
-      {
-        route: 'pdf-toolkit',
-        title: tr('PDF Toolkit Offline & OCR', 'Offline PDF Toolkit & OCR'),
-        description: tr(
-          'Gabung, pisah, gambar ke PDF, kompresi, watermark, nomor halaman, rotasi & OCR offline (ID/EN).',
-          'Merge, split, images-to-PDF, optimize, watermark, page numbers, rotate & offline OCR (ID/EN).'
-        ),
-        outputHint: 'PDF + OCR ID/EN',
-        icon: FileStack
-      },
-      {
-        route: 'team-sync',
-        title: tr('Sinkronisasi Tim & Audit Log', 'Team Sync & Audit Log'),
-        description: tr(
-          'Ekspor/gabung paket .lastudio-sync dengan resolusi konflik, Folder Bersama (LAN/NAS/Drive) & Audit Log.',
-          'Export/merge .lastudio-sync packages with conflict resolution, Shared Folder (LAN/NAS/Drive) & Audit Log.'
-        ),
-        outputHint: '.lastudio-sync / LAN',
-        icon: FolderSync
-      }
-    ]
-  }
-}
-
 export function StudioHub(): React.JSX.Element {
   const { settings, dbInfo, setRoute } = useAppStore()
   const t = useI18n()
   const { tr } = useLang()
+
   const hasLibrary = settings.enabledModules.includes('library')
   const hasArchives = settings.enabledModules.includes('archives')
+
   const [archivesList, setArchivesList] = useState<ArchiveRecord[]>([])
-  const [guideOpen, setGuideOpen] = useState(false)
+  const [activeCategory, setActiveCategory] = useState<HubCategory>('all')
+  const [viewMode, setViewMode] = useState<HubViewMode>('grid')
 
   useEffect(() => {
     if (!hasArchives) return
@@ -264,11 +92,200 @@ export function StudioHub(): React.JSX.Element {
     return { aktif, inaktifTotal, inaktifThisYear, usulMusnah, usulSerah, dinilaiKembali }
   }, [archivesList])
 
-  const sections: WorkbenchSection[] = [
-    ...(hasLibrary ? [buildLibrarySection(tr, settings.circulationEnabled)] : []),
-    ...(hasArchives ? [buildArchivesSection(tr)] : []),
-    buildUtilitySection(tr)
-  ]
+  const allModules = useMemo<HubModuleCard[]>(() => {
+    const list: HubModuleCard[] = []
+
+    if (hasLibrary) {
+      const libLabel = tr('Pustakawan', 'Librarian')
+      list.push(
+        {
+          route: 'library-catalog',
+          category: 'library',
+          categoryLabel: libLabel,
+          title: tr('Katalog Cepat & Ekspor SLiMS', 'Quick Catalog & SLiMS Export'),
+          description: tr(
+            'Input katalog via ISBN atau manual, simpan lokal, ekspor ke SLiMS 9, INLISLite & MARC21.',
+            'Catalog via ISBN or manual entry, save locally, and export to SLiMS 9, INLISLite & MARC21.'
+          ),
+          outputHint: 'CSV SLiMS / MARC21',
+          icon: IconCatalogBook
+        },
+        {
+          route: 'library-labels',
+          category: 'library',
+          categoryLabel: libLabel,
+          title: tr('Generator Nomor Panggil & Label', 'Call Number Generator & Labels'),
+          description: tr(
+            'Panduan 100 Divisi DDC, susun Call Number, cetak stiker punggung & barcode.',
+            '100 DDC Divisions directory, build Call Numbers, and print spine & barcode stickers.'
+          ),
+          outputHint: 'PDF A4 / Thermal + DDC',
+          icon: IconSpineBarcode
+        },
+        {
+          route: 'library-stock-opname',
+          category: 'library',
+          categoryLabel: libLabel,
+          title: tr('Stock Opname (Inventarisasi)', 'Stock Opname (Inventory)'),
+          description: tr(
+            'Scan barcode buku di rak untuk pencocokan katalog lokal & cetak Berita Acara.',
+            'Scan shelf barcodes against your local catalog and export official inventory reports.'
+          ),
+          outputHint: 'Scanner + PDF/CSV',
+          icon: ClipboardCheck
+        }
+      )
+
+      if (settings.circulationEnabled) {
+        list.push({
+          route: 'library-circulation',
+          category: 'library',
+          categoryLabel: libLabel,
+          title: tr('Sirkulasi Ringan & Kartu Anggota', 'Light Circulation & Member Cards'),
+          description: tr(
+            'Catat peminjaman, hitung denda otomatis, dan cetak kartu anggota CR80.',
+            'Track book loans, auto-calculate overdue fines, and print CR80 member ID cards.'
+          ),
+          outputHint: 'Loans + ID Cards PDF',
+          icon: BookUser
+        })
+      }
+
+      list.push({
+        route: 'library-stats',
+        category: 'library',
+        categoryLabel: libLabel,
+        title: tr('Statistik Koleksi & Akreditasi DDC', 'Collection Stats & DDC Accreditation'),
+        description: tr(
+          'Visualisasi sebaran 10 kelas utama DDC (000–900) & cetak laporan akreditasi.',
+          'Visualize 10 DDC main classes (000–900) & export accreditation summary reports.'
+        ),
+        outputHint: 'DDC Chart + PDF',
+        icon: BarChart3
+      })
+    }
+
+    if (hasArchives) {
+      const arcLabel = tr('Arsiparis', 'Archivist')
+      list.push(
+        {
+          route: 'archives-list',
+          category: 'archives',
+          categoryLabel: arcLabel,
+          title: tr('Daftar Arsip & Kalkulator JRA', 'Archive Register & JRA Calculator'),
+          description: tr(
+            'Catat berkas arsip, pantau status Aktif, Inaktif & Usul Musnah otomatis, ekspor SRIKANDI.',
+            'Record archive files, track Active / Inactive / Disposal statuses, and export SRIKANDI CSV.'
+          ),
+          outputHint: 'SRIKANDI / PDF ANRI',
+          icon: IconArchiveFolder
+        },
+        {
+          route: 'archives-labels',
+          category: 'archives',
+          categoryLabel: arcLabel,
+          title: tr('Cetak Label Boks & Map Arsip', 'Box & Folder Label Printer'),
+          description: tr(
+            'Kelompokkan berkas per nomor boks dan cetak stiker kardus & map dengan QR Code.',
+            'Group records by box number and print standardized box & folder labels with QR codes.'
+          ),
+          outputHint: tr('PDF + QR Offline', 'PDF + Offline QR'),
+          icon: IconArchiveBox
+        },
+        {
+          route: 'archives-loans',
+          category: 'archives',
+          categoryLabel: arcLabel,
+          title: tr('Bon Pinjam Arsip Fisik (Out-Card)', 'Physical Archive Loans (Out-Card)'),
+          description: tr(
+            'Catat keluar-masuk berkas fisik, pantau jatuh tempo & cetak Out-Card PDF.',
+            'Track physical file checkouts, monitor due dates & print official Out-Card slips.'
+          ),
+          outputHint: 'Out-Card PDF',
+          icon: FileOutput
+        },
+        {
+          route: 'archives-depot',
+          category: 'archives',
+          categoryLabel: arcLabel,
+          title: tr('Peta Rak & Kapasitas Boks', 'Depot Rack & Box Capacity Map'),
+          description: tr(
+            'Visualisasi rak, kapasitas isi setiap boks, dan inspeksi cepat isi depot.',
+            'Visualize storage racks, per-box fill capacity, and quickly inspect depot contents.'
+          ),
+          outputHint: tr('Visualisasi Depot', 'Depot Map'),
+          icon: Map
+        }
+      )
+    }
+
+    const utilLabel = tr('Utilitas', 'Utilities')
+    list.push(
+      {
+        route: 'renamer',
+        category: 'utility',
+        categoryLabel: utilLabel,
+        title: 'Batch File Renamer',
+        description: tr(
+          'Rapikan nama ratusan file scan surat PDF atau e-book dengan pola kustom & Undo aman.',
+          'Batch rename hundreds of scanned PDFs or e-books with custom patterns & safe Undo.'
+        ),
+        outputHint: tr('Rename Massal + Undo', 'Batch Rename + Undo'),
+        icon: IconBatchRename
+      },
+      {
+        route: 'pdf-toolkit',
+        category: 'utility',
+        categoryLabel: utilLabel,
+        title: tr('PDF Toolkit Offline & OCR', 'Offline PDF Toolkit & OCR'),
+        description: tr(
+          'Gabung, pisah, kompresi, watermark, nomor halaman, rotasi & OCR offline (ID/EN).',
+          'Merge, split, optimize, watermark, page numbers, rotate & offline OCR (ID/EN).'
+        ),
+        outputHint: 'PDF + OCR ID/EN',
+        icon: FileStack
+      },
+      {
+        route: 'team-sync',
+        category: 'utility',
+        categoryLabel: utilLabel,
+        title: tr('Sinkronisasi Tim & Audit Log', 'Team Sync & Audit Log'),
+        description: tr(
+          'Ekspor/gabung paket .lastudio-sync, Folder Bersama (LAN/NAS) & Audit Log CSV.',
+          'Export/merge .lastudio-sync packages, Shared Folder (LAN/NAS) & Audit Log CSV.'
+        ),
+        outputHint: '.lastudio-sync / LAN',
+        icon: FolderSync
+      }
+    )
+
+    return list
+  }, [hasLibrary, hasArchives, settings.circulationEnabled, tr])
+
+  const categoryTabs = useMemo(() => {
+    const counts = {
+      all: allModules.length,
+      library: allModules.filter((m) => m.category === 'library').length,
+      archives: allModules.filter((m) => m.category === 'archives').length,
+      utility: allModules.filter((m) => m.category === 'utility').length
+    }
+    const tabs: Array<{ key: HubCategory; label: string; count: number }> = [
+      { key: 'all', label: tr('Semua', 'All'), count: counts.all }
+    ]
+    if (hasLibrary) {
+      tabs.push({ key: 'library', label: tr('Pustakawan', 'Librarian'), count: counts.library })
+    }
+    if (hasArchives) {
+      tabs.push({ key: 'archives', label: tr('Arsiparis', 'Archivist'), count: counts.archives })
+    }
+    tabs.push({ key: 'utility', label: tr('Utilitas', 'Utilities'), count: counts.utility })
+    return tabs
+  }, [allModules, hasLibrary, hasArchives, tr])
+
+  const visibleModules = useMemo(() => {
+    if (activeCategory === 'all') return allModules
+    return allModules.filter((m) => m.category === activeCategory)
+  }, [allModules, activeCategory])
 
   const modeSummary =
     hasLibrary && hasArchives
@@ -280,73 +297,51 @@ export function StudioHub(): React.JSX.Element {
           : t.hub.utilitiesOnly
 
   return (
-    <div className="space-y-6">
-      {/* Compact Catalog Index Status Strip (replaces generic 3-card hero metrics) */}
-      <section className="la-panel flex flex-col justify-between gap-4 rounded-xl px-5 py-4 sm:flex-row sm:items-center">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          <div>
-            <div className="text-[11px] font-medium text-[var(--la-ink-muted)]">
-              {t.hub.activeMode}
-            </div>
-            <div className="mt-0.5 text-sm font-semibold text-[var(--la-ink)]">{modeSummary}</div>
+    <div className="space-y-6 pb-8">
+      {/* Compact Gold-Bordered Status Summary Bar (No duplicated Panduan / Kelola Modul) */}
+      <section className="la-panel-gold flex flex-wrap items-center gap-x-8 gap-y-3 rounded-2xl px-5 py-4">
+        <div>
+          <div className="text-[11px] font-medium text-[var(--la-ink-muted)]">
+            {t.hub.activeMode}
           </div>
+          <div className="mt-0.5 text-sm font-semibold text-[var(--la-accent)]">{modeSummary}</div>
+        </div>
 
-          <div className="hidden h-7 w-px bg-[var(--la-border)] sm:block" />
+        <div className="hidden h-7 w-px bg-[var(--la-border)] sm:block" />
 
-          <div className="flex items-center gap-6">
-            <div>
-              <div className="text-[11px] font-medium text-[var(--la-ink-muted)]">
-                {t.hub.bookCatalog}
-              </div>
-              <div className="mt-0.5 font-mono text-sm font-semibold text-[var(--la-ink)] tabular-nums">
-                {dbInfo?.booksCount ?? 0}{' '}
-                <span className="font-sans text-xs font-normal text-[var(--la-ink-muted)]">
-                  {t.hub.titlesUnit}
-                </span>
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[11px] font-medium text-[var(--la-ink-muted)]">
-                {t.hub.archiveFiles}
-              </div>
-              <div className="mt-0.5 font-mono text-sm font-semibold text-[var(--la-ink)] tabular-nums">
-                {dbInfo?.archivesCount ?? 0}{' '}
-                <span className="font-sans text-xs font-normal text-[var(--la-ink-muted)]">
-                  {t.hub.filesUnit}
-                </span>
-              </div>
-            </div>
+        <div>
+          <div className="text-[11px] font-medium text-[var(--la-ink-muted)]">
+            {t.hub.bookCatalog}
+          </div>
+          <div className="mt-0.5 font-mono text-sm font-semibold text-[var(--la-ink)] tabular-nums">
+            {dbInfo?.booksCount ?? 0}{' '}
+            <span className="font-sans text-xs font-normal text-[var(--la-ink-secondary)]">
+              {t.hub.titlesUnit}
+            </span>
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setGuideOpen(true)}
-            className="la-press-3d inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--la-accent)]/40 bg-[var(--la-accent)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--la-accent)] transition-colors hover:bg-[var(--la-accent)]/15"
-          >
-            <BookOpenCheck className="h-3.5 w-3.5" />
-            {tr('Panduan', 'Guide')}
-          </button>
+        <div className="hidden h-7 w-px bg-[var(--la-border)] sm:block" />
 
-          <button
-            type="button"
-            onClick={() => setRoute('modules')}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--la-border)] bg-[var(--la-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--la-ink-secondary)] transition-colors hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)]"
-          >
-            <IconModules className="h-3.5 w-3.5" />
-            {t.hub.manageModules}
-          </button>
+        <div>
+          <div className="text-[11px] font-medium text-[var(--la-ink-muted)]">
+            {t.hub.archiveFiles}
+          </div>
+          <div className="mt-0.5 font-mono text-sm font-semibold text-[var(--la-ink)] tabular-nums">
+            {dbInfo?.archivesCount ?? 0}{' '}
+            <span className="font-sans text-xs font-normal text-[var(--la-ink-secondary)]">
+              {t.hub.filesUnit}
+            </span>
+          </div>
         </div>
       </section>
 
       {/* JRA Tracker Summary Strip (when Archivist module is active & has archives) */}
       {hasArchives && archivesList.length > 0 && (
-        <section className="la-panel overflow-hidden rounded-xl">
+        <section className="la-panel overflow-hidden rounded-2xl">
           <div className="flex items-center justify-between border-b border-[var(--la-border)] px-5 py-3">
             <div className="flex items-center gap-2">
-              <CalendarClock className="h-4 w-4 text-[var(--la-archives)]" />
+              <CalendarClock className="h-4 w-4 text-[var(--la-accent)]" />
               <h2 className="text-xs font-semibold text-[var(--la-ink)]">
                 {tr(
                   `JRA Tracker Tahun ${new Date().getFullYear()}`,
@@ -357,12 +352,9 @@ export function StudioHub(): React.JSX.Element {
             <button
               type="button"
               onClick={() => setRoute('archives-list')}
-              className="text-xs font-medium text-[var(--la-archives)] hover:underline"
+              className="text-xs font-medium text-[var(--la-accent)] hover:underline"
             >
-              {tr(
-                'Kelola & Buat Usul Musnah/Serah →',
-                'Manage & Generate Disposal/Transfer Lists →'
-              )}
+              {tr('Kelola Usul Musnah/Serah →', 'Manage Disposal/Transfer →')}
             </button>
           </div>
           <div className="grid divide-y divide-[var(--la-border)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
@@ -426,64 +418,157 @@ export function StudioHub(): React.JSX.Element {
         </section>
       )}
 
-      {/* Structured Workbench Directory Sections */}
-      <div className="space-y-6">
-        {sections.map((section) => (
-          <section key={section.id} className="space-y-2.5">
-            <div className="flex items-baseline justify-between px-0.5">
-              <div>
-                <h2 className="text-sm font-semibold tracking-[-0.01em] text-[var(--la-ink)]">
-                  {section.title}
-                </h2>
-                <p className="text-xs text-[var(--la-ink-muted)]">{section.subtitle}</p>
-              </div>
-            </div>
+      {/* Category Filter Tabs + Grid/List View Toggle */}
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="la-panel inline-flex items-center gap-1 overflow-x-auto rounded-xl p-1">
+          {categoryTabs.map((tabItem) => {
+            const active = activeCategory === tabItem.key
+            return (
+              <button
+                key={tabItem.key}
+                type="button"
+                onClick={() => setActiveCategory(tabItem.key)}
+                className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all"
+                style={
+                  active
+                    ? {
+                        backgroundColor: 'var(--la-accent-soft)',
+                        color: 'var(--la-accent)',
+                        border: '1px solid var(--la-border-gold)'
+                      }
+                    : {
+                        color: 'var(--la-ink-secondary)',
+                        border: '1px solid transparent'
+                      }
+                }
+              >
+                <span>{tabItem.label}</span>
+                <span className="font-mono text-[10px] opacity-75">({tabItem.count})</span>
+              </button>
+            )
+          })}
+        </div>
 
-            <div className="la-panel divide-y divide-[var(--la-border)] overflow-hidden rounded-xl">
-              {section.items.map((tool) => {
-                const Icon = tool.icon
-                return (
-                  <button
-                    key={tool.route}
-                    type="button"
-                    onClick={() => setRoute(tool.route)}
-                    className="la-press-3d group flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-[var(--la-surface-subtle)]/70"
-                  >
-                    <div
-                      className={cn(
-                        'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--la-border)] bg-[var(--la-surface-subtle)]',
-                        section.accentText
-                      )}
-                    >
-                      <Icon className="h-5 w-5" />
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-[var(--la-ink)] group-hover:text-[var(--la-accent)]">
-                          {tool.title}
-                        </span>
-                        <span className="rounded border border-[var(--la-border)] bg-[var(--la-surface-subtle)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--la-ink-muted)]">
-                          {tool.outputHint}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-xs text-[var(--la-ink-secondary)]">
-                        {tool.description}
-                      </p>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1 text-xs font-medium text-[var(--la-ink-muted)] transition-colors group-hover:text-[var(--la-ink)]">
-                      <span className="hidden sm:inline">{t.hub.open}</span>
-                      <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-        ))}
+        <div className="la-panel inline-flex items-center self-start rounded-xl p-1 sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setViewMode('grid')}
+            title={tr('Tampilan Grid 3 Kolom', '3-Column Grid View')}
+            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all"
+            style={
+              viewMode === 'grid'
+                ? { backgroundColor: 'var(--la-accent-soft)', color: 'var(--la-accent)' }
+                : { color: 'var(--la-ink-secondary)' }
+            }
+          >
+            <LayoutGrid className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Grid</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('list')}
+            title={tr('Tampilan Daftar Ringkas', 'Compact List View')}
+            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all"
+            style={
+              viewMode === 'list'
+                ? { backgroundColor: 'var(--la-accent-soft)', color: 'var(--la-accent)' }
+                : { color: 'var(--la-ink-secondary)' }
+            }
+          >
+            <List className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">{tr('Daftar', 'List')}</span>
+          </button>
+        </div>
       </div>
-      <StudioGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+
+      {/* 3-Column Module Grid or Compact List */}
+      {viewMode === 'grid' ? (
+        <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {visibleModules.map((mod) => {
+            const Icon = mod.icon
+            return (
+              <button
+                key={mod.route}
+                type="button"
+                onClick={() => setRoute(mod.route)}
+                className="la-module-card group relative flex flex-col justify-between rounded-2xl p-5 text-left"
+              >
+                <div className="la-hover-arrow absolute top-4 right-4 text-[var(--la-accent)]">
+                  <ArrowUpRight className="h-4 w-4" />
+                </div>
+
+                <div>
+                  <div
+                    className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl text-[var(--la-accent)]"
+                    style={{
+                      backgroundColor: 'var(--la-accent-soft)',
+                      border: '1px solid var(--la-border-gold)'
+                    }}
+                  >
+                    <Icon className="h-4.5 w-4.5" />
+                  </div>
+
+                  <h3 className="pr-6 text-sm font-semibold leading-snug tracking-tight text-[var(--la-ink)]">
+                    {mod.title}
+                  </h3>
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[var(--la-ink-secondary)]">
+                    {mod.description}
+                  </p>
+                </div>
+
+                <div className="mt-4 flex items-center justify-between border-t border-[var(--la-border)] pt-3">
+                  <span className="rounded-md bg-[var(--la-surface-subtle)] px-2 py-0.5 font-mono text-[10px] text-[var(--la-ink-muted)]">
+                    {mod.outputHint}
+                  </span>
+                  <span className="text-[10px] font-medium tracking-wider text-[var(--la-ink-muted)] uppercase">
+                    {mod.categoryLabel}
+                  </span>
+                </div>
+              </button>
+            )
+          })}
+        </section>
+      ) : (
+        <section className="flex flex-col gap-2.5">
+          {visibleModules.map((mod) => {
+            const Icon = mod.icon
+            return (
+              <button
+                key={mod.route}
+                type="button"
+                onClick={() => setRoute(mod.route)}
+                className="la-module-card group relative flex items-center justify-between gap-4 rounded-xl px-4 py-3.5 text-left"
+              >
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <div
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--la-accent)]"
+                    style={{
+                      backgroundColor: 'var(--la-accent-soft)',
+                      border: '1px solid var(--la-border-gold)'
+                    }}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="truncate text-sm font-semibold text-[var(--la-ink)]">
+                        {mod.title}
+                      </h3>
+                      <span className="rounded-md bg-[var(--la-surface-subtle)] px-2 py-0.5 font-mono text-[10px] text-[var(--la-ink-muted)]">
+                        {mod.outputHint}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-[var(--la-ink-secondary)]">
+                      {mod.description}
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="la-hover-arrow h-4 w-4 shrink-0 text-[var(--la-accent)]" />
+              </button>
+            )
+          })}
+        </section>
+      )}
     </div>
   )
 }

@@ -23,6 +23,7 @@ interface AppState {
   dbInfo: DatabaseInfo | null
   workspacesState: WorkspacesState
   activeRoute: RouteId
+  guideOpen: boolean
   pendingRenamerFiles: RenamerFileEntry[]
   pendingOcrArchiveDraft: PendingOcrArchiveDraft | null
   hydrate: () => Promise<void>
@@ -35,6 +36,7 @@ interface AppState {
   ) => Promise<{ success: boolean; message: string }>
   deleteWorkspace: (workspaceId: string) => Promise<{ success: boolean; message: string }>
   setRoute: (route: RouteId) => void
+  setGuideOpen: (open: boolean) => void
   sendFilesToRenamer: (files: RenamerFileEntry[]) => void
   consumePendingRenamerFiles: () => RenamerFileEntry[]
   sendOcrDraftToArchives: (draft: PendingOcrArchiveDraft) => void
@@ -87,6 +89,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     ]
   },
   activeRoute: 'hub',
+  guideOpen: false,
   pendingRenamerFiles: [],
   pendingOcrArchiveDraft: null,
 
@@ -140,7 +143,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       set({ initialized: true })
     }
 
-    const minDuration = mode === 'boot' ? 750 : 520
+    const minDuration = mode === 'boot' ? 420 : 220
     const elapsed = Date.now() - startTime
     if (elapsed < minDuration) {
       await new Promise((resolve) => window.setTimeout(resolve, minDuration - elapsed))
@@ -150,6 +153,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setRoute: (route) => set({ activeRoute: route }),
+
+  setGuideOpen: (open) => set({ guideOpen: open }),
 
   sendFilesToRenamer: (files) =>
     set({ pendingRenamerFiles: files, activeRoute: 'renamer' }),

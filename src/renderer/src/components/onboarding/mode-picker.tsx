@@ -15,7 +15,7 @@ import { cn } from '../../utils/cn'
 import { useLang } from '../../utils/i18n'
 import { IconArchiveFolder, IconCatalogBook, IconDualStudio } from '../ui/studio-icons'
 import { TiltSurface } from '../ui/tilt-surface'
-import laStudioLogo from '../../assets/la-studio-logo.jpg'
+import laStudioLogo from '../../assets/la-studio-logo.png'
 
 type SelectionMode = 'library' | 'archives' | 'both'
 
@@ -192,11 +192,19 @@ export function ModePicker(): React.JSX.Element {
         <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="mb-3 flex items-center gap-3">
-              <img
-                src={laStudioLogo}
-                alt="Logo LA Studio"
-                className="h-11 w-11 rounded-xl object-cover shadow-sm ring-1 ring-[var(--la-gold)]/60"
-              />
+              <div
+                className="flex h-11 w-11 items-center justify-center rounded-xl p-1.5 shadow-sm"
+                style={{
+                  backgroundColor: 'var(--la-accent-soft)',
+                  border: '1px solid var(--la-border-gold)'
+                }}
+              >
+                <img
+                  src={laStudioLogo}
+                  alt="Logo LA Studio"
+                  className="h-full w-full object-contain"
+                />
+              </div>
               <div>
                 <span className="block text-sm font-semibold tracking-tight text-[var(--la-ink)]">
                   LA Studio

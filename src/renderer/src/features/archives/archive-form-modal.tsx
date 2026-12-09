@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  BookmarkCheck,
   CalendarClock,
   ExternalLink,
   Loader2,
   Paperclip,
   Plus,
   ScanText,
-  Sparkles,
   Trash2,
   X
 } from 'lucide-react'
@@ -460,7 +460,7 @@ export function ArchiveFormModal({
               <label className="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-300">
                 <span>{tr('Kode Klasifikasi', 'Classification Code')}</span>
                 <span className="inline-flex items-center gap-0.5 text-[10px] font-normal text-emerald-600 dark:text-emerald-400">
-                  <Sparkles className="h-2.5 w-2.5" />
+                  <BookmarkCheck className="h-2.5 w-2.5" />
                   Auto JRA
                 </span>
               </label>
@@ -559,7 +559,7 @@ export function ArchiveFormModal({
               {smartJraRecommendations.length > 0 && (
                 <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50/70 px-2.5 py-1.5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
                   <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300">
-                    <Sparkles className="h-3 w-3" />
+                    <BookmarkCheck className="h-3 w-3" />
                     {tr('Smart JRA Assist:', 'Smart JRA Assist:')}
                   </span>
                   {smartJraRecommendations.map((sug) => (

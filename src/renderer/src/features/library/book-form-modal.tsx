@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Loader2, Plus, Search, Sparkles, Tags, Trash2, X } from 'lucide-react'
+import { BookmarkCheck, Loader2, Plus, Search, Tags, Trash2, X } from 'lucide-react'
 import type {
   BookInput,
   BookRecord,
@@ -460,14 +460,14 @@ export function BookFormModal({
               <label className="flex items-center justify-between text-xs font-medium text-[var(--la-ink-secondary)]">
                 <span>{tr('Klasifikasi DDC', 'DDC Classification')}</span>
                 <span className="inline-flex items-center gap-0.5 text-[10px] font-normal text-[var(--la-library)]">
-                  <Sparkles className="h-2.5 w-2.5" />
+                  <BookmarkCheck className="h-2.5 w-2.5" />
                   Smart DDC Assist
                 </span>
               </label>
               {smartDdcRecommendations.length > 0 && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-lg border border-sky-200/80 bg-sky-50/70 px-2.5 py-1.5 dark:border-sky-900/60 dark:bg-sky-950/30">
                   <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-800 dark:text-sky-300">
-                    <Sparkles className="h-3 w-3" />
+                    <BookmarkCheck className="h-3 w-3" />
                     {tr('Saran DDC:', 'Suggested DDC:')}
                   </span>
                   {smartDdcRecommendations.map((sug) => (
