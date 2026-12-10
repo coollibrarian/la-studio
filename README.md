@@ -5,7 +5,7 @@ LA Studio adalah aplikasi desktop lokal (*local-first*) yang dirancang untuk men
 Seluruh data tersimpan secara lokal menggunakan SQLite (100% luring), tanpa memerlukan instalasi server tambahan seperti XAMPP atau MySQL.
 
 - **Unduh Rilis Terbaru (Windows Installer & Portable):** [GitHub Releases](https://github.com/coollibrarian/la-studio/releases)
-- **Website Resmi:** *(isi dengan URL Vercel Anda)*
+- **Website Resmi:** *https://la-studio-eight.vercel.app/*
 
 ---
 
