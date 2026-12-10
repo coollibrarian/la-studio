@@ -1,0 +1,278 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* =========================================================
+   LA STUDIO WEB — OBSIDIAN & IVORY METALLIC GOLD TOKENS
+   Mirrors the desktop application identity 1:1
+========================================================= */
+:root {
+  --la-canvas: #f7f5f0;
+  --la-surface: #ffffff;
+  --la-surface-hover: #fcfbf8;
+  --la-surface-subtle: #f1ede4;
+  --la-border: rgba(24, 24, 27, 0.1);
+  --la-border-strong: rgba(24, 24, 27, 0.2);
+  --la-border-gold: rgba(156, 123, 36, 0.28);
+  --la-border-gold-strong: rgba(156, 123, 36, 0.58);
+  --la-ink: #18181b;
+  --la-ink-secondary: #4a4a52;
+  --la-ink-muted: #6e6e77;
+  --la-accent: #9c7b24;
+  --la-accent-hover: #83661d;
+  --la-accent-soft: rgba(156, 123, 36, 0.1);
+  --la-accent-ink: #ffffff;
+  --la-library: #9c7b24;
+  --la-library-soft: rgba(156, 123, 36, 0.11);
+  --la-archives: #2b6b59;
+  --la-archives-soft: rgba(43, 107, 89, 0.11);
+  --la-utility: #8b5a24;
+  --la-utility-soft: rgba(139, 90, 36, 0.11);
+  --la-gold: #d4af37;
+  --la-shadow-card: 0 18px 42px -24px rgba(24, 24, 27, 0.16), 0 2px 6px rgba(24, 24, 27, 0.04);
+  --la-shadow-window: 0 32px 72px -28px rgba(24, 24, 27, 0.22), 0 8px 20px -10px rgba(24, 24, 27, 0.08);
+}
+
+.dark {
+  --la-canvas: #0a0a0b;
+  --la-surface: #121215;
+  --la-surface-hover: #17171b;
+  --la-surface-subtle: #1a1a1f;
+  --la-border: rgba(255, 255, 255, 0.085);
+  --la-border-strong: rgba(255, 255, 255, 0.17);
+  --la-border-gold: rgba(212, 175, 55, 0.26);
+  --la-border-gold-strong: rgba(229, 193, 88, 0.56);
+  --la-ink: #f4f4f5;
+  --la-ink-secondary: #a8a8b2;
+  --la-ink-muted: #7e7e88;
+  --la-accent: #d4af37;
+  --la-accent-hover: #e5c158;
+  --la-accent-soft: rgba(212, 175, 55, 0.12);
+  --la-accent-ink: #0a0a0b;
+  --la-library: #d4af37;
+  --la-library-soft: rgba(212, 175, 55, 0.12);
+  --la-archives: #5bb99e;
+  --la-archives-soft: rgba(91, 185, 158, 0.13);
+  --la-utility: #e5a858;
+  --la-utility-soft: rgba(229, 168, 88, 0.12);
+  --la-gold: #d4af37;
+  --la-shadow-card: 0 22px 48px -26px rgba(0, 0, 0, 0.78), 0 4px 12px rgba(0, 0, 0, 0.45);
+  --la-shadow-window: 0 40px 96px -30px rgba(0, 0, 0, 0.88), 0 10px 28px -12px rgba(0, 0, 0, 0.6);
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--la-canvas);
+  color: var(--la-ink);
+  color-scheme: dark;
+}
+
+html:not(.dark) {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background-color: var(--la-canvas);
+  color: var(--la-ink);
+  font-family: var(--font-sans), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  caret-color: var(--la-accent);
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.font-display {
+  font-family: var(--font-serif), 'Newsreader', Georgia, serif;
+}
+
+.font-mono-data {
+  font-family: var(--font-mono), 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Browser surfaces themed to the LA Studio palette */
+::selection {
+  background-color: var(--la-accent-soft);
+  color: var(--la-ink);
+}
+
+a,
+button {
+  text-underline-offset: 4px;
+}
+
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--la-accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--la-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--la-border-strong);
+  border-radius: 999px;
+  border: 2px solid var(--la-canvas);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--la-accent);
+}
+
+/* Drifting 3D perspective architectural floor plane for hero stage */
+@keyframes gridDrift {
+  from {
+    background-position: 0px 0px;
+  }
+  to {
+    background-position: 0px 64px;
+  }
+}
+
+.la-hero-grid {
+  background-image:
+    linear-gradient(to right, var(--la-border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--la-border) 1px, transparent 1px);
+  background-size: 64px 64px;
+  transform: perspective(760px) rotateX(52deg) scale(1.3);
+  transform-origin: 50% 18%;
+  animation: gridDrift 14s linear infinite;
+  mask-image: radial-gradient(ellipse 78% 68% at 50% 24%, #000 38%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 78% 68% at 50% 24%, #000 38%, transparent 100%);
+}
+
+/* Floating 3D isometric archival planes (pure geometry, zero cursor glare) */
+@keyframes isoFloatA {
+  0%,
+  100% {
+    transform: perspective(900px) rotateX(56deg) rotateY(-14deg) rotateZ(-32deg) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: perspective(900px) rotateX(52deg) rotateY(-8deg) rotateZ(-28deg) translate3d(0, -16px, 18px);
+  }
+}
+
+@keyframes isoFloatB {
+  0%,
+  100% {
+    transform: perspective(900px) rotateX(54deg) rotateY(16deg) rotateZ(28deg) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: perspective(900px) rotateX(49deg) rotateY(10deg) rotateZ(24deg) translate3d(0, -14px, 16px);
+  }
+}
+
+.la-iso-slab-left {
+  animation: isoFloatA 11s ease-in-out infinite;
+  transform-style: preserve-3d;
+}
+
+.la-iso-slab-right {
+  animation: isoFloatB 13s ease-in-out infinite;
+  transform-style: preserve-3d;
+}
+
+/* Tactile 3D hover lift for workflow steps & format chips */
+.la-card-3d {
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), border-color 220ms ease, box-shadow 280ms ease;
+  transform: perspective(800px) rotateX(0deg) translate3d(0, 0, 0);
+}
+
+.la-card-3d:hover {
+  transform: perspective(800px) rotateX(3deg) translate3d(0, -4px, 12px);
+  box-shadow: var(--la-shadow-card);
+}
+
+/* 3D layered depth helper for floating children inside Tilt3D */
+.la-depth-1 {
+  transform: translateZ(16px);
+}
+
+.la-depth-2 {
+  transform: translateZ(28px);
+}
+
+@keyframes loaderEmblem {
+  from {
+    opacity: 0;
+    transform: perspective(700px) rotateX(18deg) translateY(8px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(700px) rotateX(0deg) translateY(0px) scale(1);
+  }
+}
+
+@keyframes loaderSweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0%);
+  }
+}
+
+.la-loader-emblem {
+  animation: loaderEmblem 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.la-loader-bar {
+  animation: loaderSweep 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .la-hero-grid,
+  .la-iso-slab-left,
+  .la-iso-slab-right,
+  .la-loader-emblem,
+  .la-loader-bar {
+    animation: none;
+  }
+  .la-card-3d:hover,
+  .la-depth-1,
+  .la-depth-2 {
+    transform: none;
+  }
+}
+
+/* Single authored reveal for interactive stage transitions */
+@keyframes stageReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.animate-stage-reveal {
+  animation: stageReveal 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-stage-reveal {
+    animation: none;
+  }
+}
