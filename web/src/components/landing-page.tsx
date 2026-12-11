@@ -11,6 +11,7 @@ import {
   ChevronDown,
   Copy,
   Download,
+  Github,
   GitMerge,
   HardDrive,
   Laptop,
@@ -860,6 +861,17 @@ export function LandingPage({ release }: LandingPageProps) {
                 >
                   <Linkedin className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--la-accent)' }} />
                   <span>Muhammad Dimas Alfathir, S.SI</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://github.com/coollibrarian"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 transition-colors hover:text-[var(--la-accent)]"
+                >
+                  <Github className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--la-accent)' }} />
+                  <span>coollibrarian</span>
                 </a>
               </li>
             </ul>
