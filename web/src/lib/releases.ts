@@ -143,14 +143,14 @@ const FALLBACK_RELEASE: ReleaseInfo = {
   installer: {
     name: 'LA-Studio-Setup-2.1.0.exe',
     downloadUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/download/v2.1.0/LA-Studio-Setup-2.1.0.exe`,
-    sizeBytes: 117161097,
-    sizeLabel: '111.7 MB'
+    sizeBytes: 117582146,
+    sizeLabel: '112.1 MB'
   },
   portable: {
     name: 'LA-Studio-Portable-2.1.0.exe',
     downloadUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/download/v2.1.0/LA-Studio-Portable-2.1.0.exe`,
-    sizeBytes: 116868501,
-    sizeLabel: '111.5 MB'
+    sizeBytes: 117289491,
+    sizeLabel: '111.9 MB'
   },
   highlights: FALLBACK_HIGHLIGHTS
 }
