@@ -42,12 +42,12 @@ export function AppShell({ children }: AppShellProps): React.JSX.Element {
           <img
             src={bgLight}
             alt=""
-            className="h-full w-full object-cover object-right-top opacity-95 transition-opacity duration-300 dark:opacity-0"
+            className="h-full w-full object-cover object-center opacity-100 transition-opacity duration-300 dark:opacity-0"
           />
           <img
             src={bgDark}
             alt=""
-            className="absolute inset-0 h-full w-full object-cover object-right-top opacity-0 transition-opacity duration-300 dark:opacity-90"
+            className="absolute inset-0 h-full w-full object-cover object-center opacity-0 transition-opacity duration-300 dark:opacity-100"
           />
         </div>
 
@@ -135,7 +135,7 @@ export function AppShell({ children }: AppShellProps): React.JSX.Element {
 
         {/* Main workspace canvas with silky entrance */}
         <main className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden px-5 py-6 select-text sm:px-8">
-          <div key={activeRoute} className="la-stage-enter mx-auto max-w-6xl">
+          <div key={activeRoute} className="la-stage-enter mx-auto max-w-7xl">
             {children}
           </div>
         </main>

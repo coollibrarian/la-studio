@@ -198,7 +198,7 @@ export function AppPreviewWindow({ lang, version, installerUrl }: AppPreviewWind
                 height={18}
                 className="ml-1 h-4.5 w-4.5 rounded object-cover"
               />
-              <span className="text-xs font-semibold" style={{ color: 'var(--la-ink)' }}>
+              <span className="text-sm font-extrabold tracking-tight" style={{ color: 'var(--la-accent)' }}>
                 LA Studio
               </span>
               <span className="font-mono-data text-[10px]" style={{ color: 'var(--la-ink-muted)' }}>

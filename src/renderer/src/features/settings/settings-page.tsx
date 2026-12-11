@@ -21,6 +21,8 @@ import type {
   DatabaseRestorePreview,
   ThemeMode
 } from '../../../../shared/types'
+import flagEn from '../../assets/flag-en.png'
+import flagId from '../../assets/flag-id.png'
 import { IconLocalVault } from '../../components/ui/studio-icons'
 import { useAppStore } from '../../stores/use-app-store'
 import { cn } from '../../utils/cn'
@@ -154,9 +156,19 @@ export function SettingsPage(): React.JSX.Element {
     }
   }
 
-  const languageOptions: Array<{ value: AppLanguage; label: string; detail: string }> = [
-    { value: 'id', label: 'Bahasa Indonesia', detail: 'ID — Standar Perpustakaan & Kearsipan RI' },
-    { value: 'en', label: 'English', detail: 'EN — International Interface' }
+  const languageOptions: Array<{ value: AppLanguage; label: string; detail: string; flag: string }> = [
+    {
+      value: 'id',
+      label: 'Bahasa Indonesia',
+      detail: 'Standar Perpustakaan & Kearsipan RI',
+      flag: flagId
+    },
+    {
+      value: 'en',
+      label: 'English',
+      detail: 'International Interface',
+      flag: flagEn
+    }
   ]
 
   const themeOptions: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
@@ -221,9 +233,20 @@ export function SettingsPage(): React.JSX.Element {
                     : 'border-[var(--la-border)] bg-[var(--la-surface-subtle)] text-[var(--la-ink-secondary)] hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)]'
                 )}
               >
-                <div>
-                  <div className="text-xs font-semibold">{opt.label}</div>
-                  <div className="mt-0.5 text-[11px] text-[var(--la-ink-muted)]">{opt.detail}</div>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 ring-[var(--la-border-gold)]">
+                    <img
+                      src={opt.flag}
+                      alt={opt.label}
+                      className="h-full w-full scale-[1.28] object-cover"
+                    />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-semibold">{opt.label}</div>
+                    <div className="mt-0.5 truncate text-[11px] text-[var(--la-ink-muted)]">
+                      {opt.detail}
+                    </div>
+                  </div>
                 </div>
                 {active && <Check className="h-4 w-4 shrink-0 text-[var(--la-accent)]" />}
               </button>

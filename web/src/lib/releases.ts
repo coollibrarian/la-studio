@@ -76,46 +76,56 @@ function parseHighlightLine(rawLine: string): ReleaseHighlight {
 const FALLBACK_HIGHLIGHTS: { id: ReleaseHighlight[]; en: ReleaseHighlight[] } = {
   id: [
     {
-      title: 'Paket Sinkronisasi Tim (.lastudio-sync)',
+      title: 'Tampilan Studio Hub v2.1.0 dengan 12 Ilustrasi Emas',
       detail:
-        'Ekspor seluruh data workspace ke satu berkas lalu gabungkan antar komputer dengan deteksi duplikat otomatis dan tiga strategi penyelesaian konflik dalam satu transaksi SQLite.'
+        'Grid 4 kolom modern dengan 12 ilustrasi vektor 2D emas kustom, badge ikon solid, filter kategori pill, dan pencarian modul instan.'
     },
     {
-      title: 'Mode Folder Bersama dan LAN Sync',
+      title: 'Desain Sidebar Baru & Menu Bawah Lipat',
       detail:
-        'Sinkronisasi satu klik melalui jaringan kantor (SMB atau NAS) maupun Google Drive dan OneDrive Desktop dengan proteksi lockfile.'
+        'Ikon 2D berwarna per kategori, brand LA Studio emas lebih tegas, serta kotak bawah profil dengan tombol lipat ke atas untuk Kelola Modul, Pengaturan, dan Panduan.'
     },
     {
-      title: 'Riwayat Aktivitas (Audit Log)',
+      title: 'Background Blueprint Perpustakaan & Kearsipan',
       detail:
-        'Pencatatan aktivitas lokal lengkap dengan filter kategori, pencarian cepat, dan ekspor CSV.'
+        'Latar belakang baru untuk Dark Mode (Obsidian) dan Light Mode (Ivory) pada area utama dan sidebar, disertai kontras kartu perkamen hangat pada mode terang.'
     },
     {
-      title: 'OCR Luring dan Smart DDC/JRA Assist',
+      title: 'Profil Pas Foto 3x4 & 6 Tautan Media Sosial',
       detail:
-        'Ekstraksi teks dari pindaian surat secara lokal dalam Bahasa Indonesia dan Inggris serta rekomendasi kelas DDC dan jadwal JRA tanpa internet.'
+        'Preview pas foto 3x4 langsung di bawah kartu profil lengkap dengan unduh JPG, plus tautan opsional LinkedIn, Facebook, Instagram, TikTok, X, dan WhatsApp yang bisa diklik.'
+    },
+    {
+      title: 'Ikon Bendera Bahasa & Sinkronisasi Tim',
+      detail:
+        'Pilihan bahasa Indonesia dan Inggris kini memakai ikon bendera bulat, tetap dilengkapi Paket Sinkronisasi Tim (.lastudio-sync), LAN Sync, OCR luring, dan Audit Log.'
     }
   ],
   en: [
     {
-      title: 'Team Sync Packages (.lastudio-sync)',
+      title: 'Studio Hub v2.1.0 with 12 Custom Gold Illustrations',
       detail:
-        'Export workspace records to a single file and merge across workstations with automatic duplicate detection and three conflict resolution strategies.'
+        '4-column grid featuring 12 flat 2D metallic-gold module illustrations, solid icon badges, pill category filters, and inline module search.'
     },
     {
-      title: 'Shared Folder and LAN Sync',
+      title: 'Redesigned Sidebar & Collapsible Footer Menu',
       detail:
-        'One-click sync over local SMB/NAS shares or Google Drive and OneDrive Desktop folders protected by collision-safe lockfiles.'
+        'Color-coded 2D sidebar icons, larger metallic-gold LA Studio branding, and a collapsible profile footer revealing Manage Modules, Settings, and Guide.'
     },
     {
-      title: 'Activity Audit Log',
+      title: 'Library & Archives Blueprint Backgrounds',
       detail:
-        'Complete local activity tracking with category filtering, quick search, and CSV export.'
+        'New Dark Mode (Obsidian) and Light Mode (Ivory) backgrounds for both sidebar and main canvas, with crisp parchment card contrast in Light Mode.'
     },
     {
-      title: 'Offline OCR and Smart DDC/JRA Assist',
+      title: '3x4 Portrait Preview & 6 Social Media Links',
       detail:
-        'Local Indonesian and English OCR text extraction alongside offline DDC class and JRA retention recommendations.'
+        'Inline 3x4 portrait photo preview with JPG export alongside optional clickable links for LinkedIn, Facebook, Instagram, TikTok, X, and WhatsApp.'
+    },
+    {
+      title: 'Language Flag Icons & Team Sync',
+      detail:
+        'Circular Indonesia and UK flag icons in Display Language settings, building on .lastudio-sync packages, LAN Sync, offline OCR, and Audit Logs.'
     }
   ]
 }
@@ -123,22 +133,22 @@ const FALLBACK_HIGHLIGHTS: { id: ReleaseHighlight[]; en: ReleaseHighlight[] } = 
 const DEFAULT_GITHUB_REPO = 'coollibrarian/la-studio'
 
 const FALLBACK_RELEASE: ReleaseInfo = {
-  version: '2.0.0',
-  tagName: 'v2.0.0',
-  publishedAt: '2026-12-08T11:08:35Z',
-  releaseUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/tag/v2.0.0`,
+  version: '2.1.0',
+  tagName: 'v2.1.0',
+  publishedAt: '2026-12-11T00:00:00Z',
+  releaseUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/tag/v2.1.0`,
   releasesIndexUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases`,
   isLiveFromGitHub: false,
   repoConfigured: true,
   installer: {
-    name: 'LA-Studio-Setup-2.0.0.exe',
-    downloadUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/download/v2.0.0/LA-Studio-Setup-2.0.0.exe`,
+    name: 'LA-Studio-Setup-2.1.0.exe',
+    downloadUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/download/v2.1.0/LA-Studio-Setup-2.1.0.exe`,
     sizeBytes: 117161097,
     sizeLabel: '111.7 MB'
   },
   portable: {
-    name: 'LA-Studio-Portable-2.0.0.exe',
-    downloadUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/download/v2.0.0/LA-Studio-Portable-2.0.0.exe`,
+    name: 'LA-Studio-Portable-2.1.0.exe',
+    downloadUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/download/v2.1.0/LA-Studio-Portable-2.1.0.exe`,
     sizeBytes: 116868501,
     sizeLabel: '111.5 MB'
   },

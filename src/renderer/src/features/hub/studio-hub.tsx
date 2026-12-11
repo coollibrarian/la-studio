@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type ComponentType } from 'react'
 import {
   ArrowRight,
-  ArrowUpRight,
   BarChart3,
   BookUser,
   CalendarClock,
@@ -11,9 +10,12 @@ import {
   FolderSync,
   LayoutGrid,
   List,
-  Map
+  Map,
+  Search,
+  X
 } from 'lucide-react'
 import type { ArchiveRecord, RouteId } from '../../../../shared/types'
+import { ModuleIllustration } from '../../components/ui/module-illustrations'
 import {
   IconArchiveBox,
   IconArchiveFolder,
@@ -22,7 +24,6 @@ import {
   IconSpineBarcode
 } from '../../components/ui/studio-icons'
 import { useAppStore } from '../../stores/use-app-store'
-import { cn } from '../../utils/cn'
 import { useI18n, useLang } from '../../utils/i18n'
 import { calculateJra } from '../../utils/jra-calculator'
 
@@ -50,6 +51,7 @@ export function StudioHub(): React.JSX.Element {
   const [archivesList, setArchivesList] = useState<ArchiveRecord[]>([])
   const [activeCategory, setActiveCategory] = useState<HubCategory>('all')
   const [viewMode, setViewMode] = useState<HubViewMode>('grid')
+  const [searchQuery, setSearchQuery] = useState('')
 
   useEffect(() => {
     if (!hasArchives) return
@@ -283,58 +285,232 @@ export function StudioHub(): React.JSX.Element {
   }, [allModules, hasLibrary, hasArchives, tr])
 
   const visibleModules = useMemo(() => {
-    if (activeCategory === 'all') return allModules
-    return allModules.filter((m) => m.category === activeCategory)
-  }, [allModules, activeCategory])
-
-  const modeSummary =
-    hasLibrary && hasArchives
-      ? t.hub.bothModes
-      : hasLibrary
-        ? t.hub.librarianMode
-        : hasArchives
-          ? t.hub.archivistMode
-          : t.hub.utilitiesOnly
+    const q = searchQuery.trim().toLowerCase()
+    return allModules.filter((m) => {
+      if (activeCategory !== 'all' && m.category !== activeCategory) return false
+      if (!q) return true
+      return (
+        m.title.toLowerCase().includes(q) ||
+        m.description.toLowerCase().includes(q) ||
+        m.categoryLabel.toLowerCase().includes(q) ||
+        m.outputHint.toLowerCase().includes(q)
+      )
+    })
+  }, [allModules, activeCategory, searchQuery])
 
   return (
-    <div className="space-y-6 pb-8">
-      {/* Compact Gold-Bordered Status Summary Bar (No duplicated Panduan / Kelola Modul) */}
-      <section className="la-panel-gold flex flex-wrap items-center gap-x-8 gap-y-3 rounded-2xl px-5 py-4">
-        <div>
-          <div className="text-[11px] font-medium text-[var(--la-ink-muted)]">
-            {t.hub.activeMode}
-          </div>
-          <div className="mt-0.5 text-sm font-semibold text-[var(--la-accent)]">{modeSummary}</div>
+    <div className="space-y-5 pb-8">
+      {/* Compact v2.1.0 Status + Module Search + View Toggle Bar */}
+      <section className="la-panel flex flex-col justify-between gap-3 rounded-2xl px-4 py-3 lg:flex-row lg:items-center">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+          {hasLibrary && (
+            <button
+              type="button"
+              onClick={() => setRoute('library-catalog')}
+              className="inline-flex items-center gap-1.5 transition-opacity hover:opacity-85"
+            >
+              <span className="font-semibold text-[var(--la-accent)]">
+                {tr('Mode Pustakawan', 'Librarian Mode')}
+              </span>
+              <span className="font-mono text-[var(--la-ink-secondary)] tabular-nums">
+                ({dbInfo?.booksCount ?? 0} {t.hub.titlesUnit})
+              </span>
+            </button>
+          )}
+
+          {hasLibrary && hasArchives && (
+            <span className="hidden h-3.5 w-px bg-[var(--la-border-strong)] sm:inline-block" />
+          )}
+
+          {hasArchives && (
+            <button
+              type="button"
+              onClick={() => setRoute('archives-list')}
+              className="inline-flex items-center gap-1.5 transition-opacity hover:opacity-85"
+            >
+              <span className="font-semibold text-[var(--la-accent)]">
+                {tr('Mode Arsiparis', 'Archivist Mode')}
+              </span>
+              <span className="font-mono text-[var(--la-ink-secondary)] tabular-nums">
+                ({dbInfo?.archivesCount ?? 0} {t.hub.filesUnit})
+              </span>
+            </button>
+          )}
+
+          {!hasLibrary && !hasArchives && (
+            <span className="font-semibold text-[var(--la-accent)]">{t.hub.utilitiesOnly}</span>
+          )}
         </div>
 
-        <div className="hidden h-7 w-px bg-[var(--la-border)] sm:block" />
-
-        <div>
-          <div className="text-[11px] font-medium text-[var(--la-ink-muted)]">
-            {t.hub.bookCatalog}
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 sm:w-56 sm:flex-none">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--la-ink-muted)]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={tr('Cari modul...', 'Search modules...')}
+              className="la-input w-full rounded-xl py-1.5 pr-7 pl-8 text-xs outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label={tr('Hapus pencarian', 'Clear search')}
+                className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-[var(--la-ink-muted)] hover:text-[var(--la-ink)]"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
           </div>
-          <div className="mt-0.5 font-mono text-sm font-semibold text-[var(--la-ink)] tabular-nums">
-            {dbInfo?.booksCount ?? 0}{' '}
-            <span className="font-sans text-xs font-normal text-[var(--la-ink-secondary)]">
-              {t.hub.titlesUnit}
-            </span>
-          </div>
-        </div>
 
-        <div className="hidden h-7 w-px bg-[var(--la-border)] sm:block" />
-
-        <div>
-          <div className="text-[11px] font-medium text-[var(--la-ink-muted)]">
-            {t.hub.archiveFiles}
-          </div>
-          <div className="mt-0.5 font-mono text-sm font-semibold text-[var(--la-ink)] tabular-nums">
-            {dbInfo?.archivesCount ?? 0}{' '}
-            <span className="font-sans text-xs font-normal text-[var(--la-ink-secondary)]">
-              {t.hub.filesUnit}
-            </span>
+          <div className="inline-flex items-center rounded-xl border border-[var(--la-border)] bg-[var(--la-surface-subtle)] p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              title={tr('Tampilan Grid', 'Grid View')}
+              className="rounded-lg p-1.5 transition-colors"
+              style={
+                viewMode === 'grid'
+                  ? { backgroundColor: 'var(--la-accent-soft)', color: 'var(--la-accent)' }
+                  : { color: 'var(--la-ink-muted)' }
+              }
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              title={tr('Tampilan Daftar', 'List View')}
+              className="rounded-lg p-1.5 transition-colors"
+              style={
+                viewMode === 'list'
+                  ? { backgroundColor: 'var(--la-accent-soft)', color: 'var(--la-accent)' }
+                  : { color: 'var(--la-ink-muted)' }
+              }
+            >
+              <List className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
       </section>
+
+      {/* Pill Category Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-2">
+        {categoryTabs.map((tabItem) => {
+          const active = activeCategory === tabItem.key
+          return (
+            <button
+              key={tabItem.key}
+              type="button"
+              onClick={() => setActiveCategory(tabItem.key)}
+              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all"
+              style={
+                active
+                  ? {
+                      backgroundColor: 'var(--la-accent-soft)',
+                      color: 'var(--la-accent)',
+                      border: '1px solid var(--la-border-gold-strong)'
+                    }
+                  : {
+                      backgroundColor: 'transparent',
+                      color: 'var(--la-ink-secondary)',
+                      border: '1px solid var(--la-border)'
+                    }
+              }
+            >
+              <span>{tabItem.label}</span>
+              <span className="font-mono text-[11px] opacity-80">({tabItem.count})</span>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* 4-Column Illustrated Module Grid or Compact List */}
+      {visibleModules.length === 0 ? (
+        <div className="la-panel rounded-2xl py-12 text-center text-xs text-[var(--la-ink-muted)]">
+          {tr('Tidak ada modul yang cocok dengan pencarian Anda.', 'No modules match your search.')}
+        </div>
+      ) : viewMode === 'grid' ? (
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {visibleModules.map((mod) => {
+            const Icon = mod.icon
+            return (
+              <button
+                key={mod.route}
+                type="button"
+                onClick={() => setRoute(mod.route)}
+                className="la-module-card group relative flex flex-col justify-between rounded-2xl p-4 text-left"
+              >
+                {/* Top visual stage: Solid Gold Icon Badge + Flat 2D Gold Illustration */}
+                <div className="relative flex min-h-[86px] items-start justify-between gap-2 pb-3">
+                  <div
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white shadow-sm dark:text-[#0a0a0b]"
+                    style={{
+                      backgroundColor: 'var(--la-accent)'
+                    }}
+                  >
+                    <Icon className="h-4.5 w-4.5" />
+                  </div>
+
+                  <div className="flex flex-1 items-center justify-center pt-0.5 transition-transform duration-200 ease-out group-hover:scale-[1.04]">
+                    <ModuleIllustration route={mod.route} className="h-[74px] w-full max-w-[156px]" />
+                  </div>
+                </div>
+
+                {/* Title & Description */}
+                <div className="mt-1">
+                  <h3 className="text-[13.5px] font-bold leading-snug tracking-tight text-[var(--la-accent)] dark:text-[#ebd07d]">
+                    {mod.title}
+                  </h3>
+                  <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-[var(--la-ink-secondary)]">
+                    {mod.description}
+                  </p>
+                </div>
+              </button>
+            )
+          })}
+        </section>
+      ) : (
+        <section className="flex flex-col gap-2.5">
+          {visibleModules.map((mod) => {
+            const Icon = mod.icon
+            return (
+              <button
+                key={mod.route}
+                type="button"
+                onClick={() => setRoute(mod.route)}
+                className="la-module-card group relative flex items-center justify-between gap-4 rounded-xl px-4 py-3 text-left"
+              >
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <div
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white dark:text-[#0a0a0b]"
+                    style={{
+                      backgroundColor: 'var(--la-accent)'
+                    }}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="truncate text-sm font-bold text-[var(--la-accent)] dark:text-[#ebd07d]">
+                        {mod.title}
+                      </h3>
+                      <span className="rounded-md bg-[var(--la-surface-subtle)] px-2 py-0.5 font-mono text-[10px] text-[var(--la-ink-muted)]">
+                        {mod.outputHint}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-[var(--la-ink-secondary)]">
+                      {mod.description}
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="la-hover-arrow h-4 w-4 shrink-0 text-[var(--la-accent)]" />
+              </button>
+            )
+          })}
+        </section>
+      )}
 
       {/* JRA Tracker Summary Strip (when Archivist module is active & has archives) */}
       {hasArchives && archivesList.length > 0 && (
@@ -415,158 +591,6 @@ export function StudioHub(): React.JSX.Element {
               </div>
             </button>
           </div>
-        </section>
-      )}
-
-      {/* Category Filter Tabs + Grid/List View Toggle */}
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div className="la-panel inline-flex items-center gap-1 overflow-x-auto rounded-xl p-1">
-          {categoryTabs.map((tabItem) => {
-            const active = activeCategory === tabItem.key
-            return (
-              <button
-                key={tabItem.key}
-                type="button"
-                onClick={() => setActiveCategory(tabItem.key)}
-                className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all"
-                style={
-                  active
-                    ? {
-                        backgroundColor: 'var(--la-accent-soft)',
-                        color: 'var(--la-accent)',
-                        border: '1px solid var(--la-border-gold)'
-                      }
-                    : {
-                        color: 'var(--la-ink-secondary)',
-                        border: '1px solid transparent'
-                      }
-                }
-              >
-                <span>{tabItem.label}</span>
-                <span className="font-mono text-[10px] opacity-75">({tabItem.count})</span>
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="la-panel inline-flex items-center self-start rounded-xl p-1 sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setViewMode('grid')}
-            title={tr('Tampilan Grid 3 Kolom', '3-Column Grid View')}
-            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all"
-            style={
-              viewMode === 'grid'
-                ? { backgroundColor: 'var(--la-accent-soft)', color: 'var(--la-accent)' }
-                : { color: 'var(--la-ink-secondary)' }
-            }
-          >
-            <LayoutGrid className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">Grid</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('list')}
-            title={tr('Tampilan Daftar Ringkas', 'Compact List View')}
-            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all"
-            style={
-              viewMode === 'list'
-                ? { backgroundColor: 'var(--la-accent-soft)', color: 'var(--la-accent)' }
-                : { color: 'var(--la-ink-secondary)' }
-            }
-          >
-            <List className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">{tr('Daftar', 'List')}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 3-Column Module Grid or Compact List */}
-      {viewMode === 'grid' ? (
-        <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {visibleModules.map((mod) => {
-            const Icon = mod.icon
-            return (
-              <button
-                key={mod.route}
-                type="button"
-                onClick={() => setRoute(mod.route)}
-                className="la-module-card group relative flex flex-col justify-between rounded-2xl p-5 text-left"
-              >
-                <div className="la-hover-arrow absolute top-4 right-4 text-[var(--la-accent)]">
-                  <ArrowUpRight className="h-4 w-4" />
-                </div>
-
-                <div>
-                  <div
-                    className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl text-[var(--la-accent)]"
-                    style={{
-                      backgroundColor: 'var(--la-accent-soft)',
-                      border: '1px solid var(--la-border-gold)'
-                    }}
-                  >
-                    <Icon className="h-4.5 w-4.5" />
-                  </div>
-
-                  <h3 className="pr-6 text-sm font-semibold leading-snug tracking-tight text-[var(--la-ink)]">
-                    {mod.title}
-                  </h3>
-                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[var(--la-ink-secondary)]">
-                    {mod.description}
-                  </p>
-                </div>
-
-                <div className="mt-4 flex items-center justify-between border-t border-[var(--la-border)] pt-3">
-                  <span className="rounded-md bg-[var(--la-surface-subtle)] px-2 py-0.5 font-mono text-[10px] text-[var(--la-ink-muted)]">
-                    {mod.outputHint}
-                  </span>
-                  <span className="text-[10px] font-medium tracking-wider text-[var(--la-ink-muted)] uppercase">
-                    {mod.categoryLabel}
-                  </span>
-                </div>
-              </button>
-            )
-          })}
-        </section>
-      ) : (
-        <section className="flex flex-col gap-2.5">
-          {visibleModules.map((mod) => {
-            const Icon = mod.icon
-            return (
-              <button
-                key={mod.route}
-                type="button"
-                onClick={() => setRoute(mod.route)}
-                className="la-module-card group relative flex items-center justify-between gap-4 rounded-xl px-4 py-3.5 text-left"
-              >
-                <div className="flex min-w-0 items-center gap-3.5">
-                  <div
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--la-accent)]"
-                    style={{
-                      backgroundColor: 'var(--la-accent-soft)',
-                      border: '1px solid var(--la-border-gold)'
-                    }}
-                  >
-                    <Icon className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="truncate text-sm font-semibold text-[var(--la-ink)]">
-                        {mod.title}
-                      </h3>
-                      <span className="rounded-md bg-[var(--la-surface-subtle)] px-2 py-0.5 font-mono text-[10px] text-[var(--la-ink-muted)]">
-                        {mod.outputHint}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 truncate text-xs text-[var(--la-ink-secondary)]">
-                      {mod.description}
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight className="la-hover-arrow h-4 w-4 shrink-0 text-[var(--la-accent)]" />
-              </button>
-            )
-          })}
         </section>
       )}
     </div>

@@ -7,8 +7,8 @@
 - **Goal**: Reduce repetitive manual work (book cataloging, DDC call number & barcode label printing, SLiMS CSV export, archive listing, retention schedule calculation, box labeling, and bulk file renaming) in a clean, offline-ready desktop app.
 - **Target Users**: Librarians (Perpustakaan Sekolah, Universitas, Instansi, Umum) and archivists / records staff (Unit Kearsipan Instansi, Kampus, Kantor, Organisasi).
 - **UI Language**: Bilingual Bahasa Indonesia (`id`) & English (`en`) synchronized across all features, modals, and PDF templates; codebase, comments, and identifiers in English.
-- **Version**: `v2.0.0`
-- **Status**: v2.0.0 complete (Paket Sinkronisasi Tim `.lastudio-sync` Export/Import Merge + Resolusi Konflik, Mode Shared Folder / LAN Sync dengan lockfile aman, dan Audit Log CSV)
+- **Version**: `v2.1.0`
+- **Status**: v2.1.0 complete (UI Refresh Studio Hub 4-kolom dengan 12 ilustrasi vektor emas, Sidebar ikon 2D berwarna & footer lipat, Background blueprint Dark/Light, Ikon bendera bahasa ID/EN, Profil Pas Foto 3x4 & 6 tautan media sosial, serta Website Resmi Next.js di `web/`)
 
 ---
 
@@ -171,7 +171,10 @@ e:\LA Studio\
 - [x] Phase 25: Mode Folder Bersama / LAN Sync (SMB/NAS/Google Drive/OneDrive Desktop dengan proteksi `la-studio-sync.lock` anti-tabrakan, 1-klik Push & Pull Preview)
 - [x] Phase 26: Riwayat Aktivitas / Audit Log (`audit_logs` SQLite, filter kategori, pencarian, ekspor CSV)
 
-### Future Ideas (v2.1+)
+### Completed (v2.1.0)
+- [x] Phase 27: UI Refresh v2.1.0 — Studio Hub 4-kolom dengan 12 ilustrasi vektor 2D emas & pencarian modul inline, Sidebar ikon 2D berwarna & kotak profil bawah lipat, Background blueprint perpustakaan/kearsipan Dark & Light Mode, Ikon bendera bahasa ID/EN di Pengaturan, Preview Pas Foto 3×4 + 6 tautan media sosial klik-langsung di Profil, serta Website Resmi One-Page Next.js (`web/`) terintegrasi GitHub Releases API
+
+### Future Ideas (v2.2+)
 - [ ] Upgrade Kamus DDC Bawaan ke Ringkasan Ketiga DDC (1.000 Seksi `000`–`999` + Perluasan Islam Perpusnas `2X0`–`2X9`)
 
 ---

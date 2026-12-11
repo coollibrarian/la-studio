@@ -36,6 +36,15 @@ export type InstitutionType =
   | 'Perpustakaan Umum / Komunitas'
   | 'Pribadi / Lainnya'
 
+export interface UserSocialLinks {
+  linkedin: string
+  facebook: string
+  instagram: string
+  tiktok: string
+  x: string
+  whatsapp: string
+}
+
 export interface UserProfile {
   fullName: string
   roleTitle: string
@@ -47,6 +56,7 @@ export interface UserProfile {
   city: string
   avatarDataUrl: string
   institutionLogoDataUrl: string
+  socialLinks?: UserSocialLinks
 }
 
 export interface AppSettings {
@@ -606,6 +616,15 @@ export interface LibraryLoanInput {
   notes: string
 }
 
+export const DEFAULT_USER_SOCIAL_LINKS: UserSocialLinks = {
+  linkedin: '',
+  facebook: '',
+  instagram: '',
+  tiktok: '',
+  x: '',
+  whatsapp: ''
+}
+
 export const DEFAULT_USER_PROFILE: UserProfile = {
   fullName: '',
   roleTitle: '',
@@ -616,7 +635,8 @@ export const DEFAULT_USER_PROFILE: UserProfile = {
   unitName: '',
   city: '',
   avatarDataUrl: '',
-  institutionLogoDataUrl: ''
+  institutionLogoDataUrl: '',
+  socialLinks: DEFAULT_USER_SOCIAL_LINKS
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {

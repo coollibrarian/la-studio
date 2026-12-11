@@ -218,6 +218,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   completeOnboarding: async (modules, profile) => {
     const installed = get().settings.installedModules
     const safeModules: ModuleId[] = modules.filter((m) => installed.includes(m))
+    const cleanSocialLinks = {
+      linkedin: (profile.socialLinks?.linkedin ?? '').trim(),
+      facebook: (profile.socialLinks?.facebook ?? '').trim(),
+      instagram: (profile.socialLinks?.instagram ?? '').trim(),
+      tiktok: (profile.socialLinks?.tiktok ?? '').trim(),
+      x: (profile.socialLinks?.x ?? '').trim(),
+      whatsapp: (profile.socialLinks?.whatsapp ?? '').trim()
+    }
     const cleanProfile: UserProfile = {
       fullName: profile.fullName.trim(),
       roleTitle: profile.roleTitle.trim(),
@@ -228,7 +236,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       unitName: profile.unitName.trim(),
       city: profile.city.trim(),
       avatarDataUrl: profile.avatarDataUrl ?? '',
-      institutionLogoDataUrl: profile.institutionLogoDataUrl ?? ''
+      institutionLogoDataUrl: profile.institutionLogoDataUrl ?? '',
+      socialLinks: cleanSocialLinks
     }
     const res = await window.laStudio.settings.update({
       onboardingCompleted: true,
@@ -242,6 +251,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   updateProfile: async (profile) => {
+    const cleanSocialLinks = {
+      linkedin: (profile.socialLinks?.linkedin ?? '').trim(),
+      facebook: (profile.socialLinks?.facebook ?? '').trim(),
+      instagram: (profile.socialLinks?.instagram ?? '').trim(),
+      tiktok: (profile.socialLinks?.tiktok ?? '').trim(),
+      x: (profile.socialLinks?.x ?? '').trim(),
+      whatsapp: (profile.socialLinks?.whatsapp ?? '').trim()
+    }
     const cleanProfile: UserProfile = {
       fullName: profile.fullName.trim(),
       roleTitle: profile.roleTitle.trim(),
@@ -252,7 +269,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       unitName: profile.unitName.trim(),
       city: profile.city.trim(),
       avatarDataUrl: profile.avatarDataUrl ?? '',
-      institutionLogoDataUrl: profile.institutionLogoDataUrl ?? ''
+      institutionLogoDataUrl: profile.institutionLogoDataUrl ?? '',
+      socialLinks: cleanSocialLinks
     }
     const res = await window.laStudio.settings.update({
       institutionName: cleanProfile.institutionName,

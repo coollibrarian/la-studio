@@ -1,6 +1,6 @@
 {
   "name": "la-studio",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Library and Archives Studio — Local-first companion desktop toolkit for librarians and archivists.",
   "main": "./out/main/index.js",
   "author": "LA Studio",
