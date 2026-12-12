@@ -74,6 +74,15 @@ export function LandingPage({ release }: LandingPageProps) {
     const isDark = document.documentElement.classList.contains('dark')
     setTheme(isDark ? 'dark' : 'light')
 
+    try {
+      const savedLang = localStorage.getItem('la-web-lang')
+      if (savedLang === 'id' || savedLang === 'en') {
+        setLang(savedLang)
+      }
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+
     const handleScroll = () => {
       setShowScrollTop(window.scrollY > 560)
     }
@@ -82,6 +91,19 @@ export function LandingPage({ release }: LandingPageProps) {
     window.addEventListener('scroll', handleScroll, { passive: true })
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
+
+  useEffect(() => {
+    document.documentElement.lang = lang
+    document.title =
+      lang === 'id'
+        ? 'LA Studio | Aplikasi Desktop Perpustakaan & Kearsipan Luring'
+        : 'LA Studio | Offline Desktop Toolkit for Librarians & Archivists'
+    try {
+      localStorage.setItem('la-web-lang', lang)
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+  }, [lang])
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' })

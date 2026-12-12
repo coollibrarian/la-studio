@@ -60,7 +60,14 @@ export function ModuleVisual({ moduleKey, lang }: ModuleVisualProps) {
         </div>
 
         <div className="mt-5 flex flex-wrap gap-2">
-          {['A4 Grid', 'Tom & Jerry 103/121', 'Thermal 50×30mm', 'Label Peta QR', 'SLiMS CSV', 'MARC21 034/255/650'].map(
+          {[
+            'A4 Grid',
+            'Tom & Jerry 103/121',
+            'Thermal 50×30mm',
+            lang === 'id' ? 'Label Peta QR' : 'Map QR Labels',
+            'SLiMS CSV',
+            'MARC21 034/255/650'
+          ].map(
             (chip) => (
               <span
                 key={chip}
@@ -226,7 +233,7 @@ export function ModuleVisual({ moduleKey, lang }: ModuleVisualProps) {
         >
           <div>
             <div className="font-mono-data font-semibold" style={{ color: 'var(--la-ink)' }}>
-              tim-kearsipan-2026.lastudio-sync
+              {lang === 'id' ? 'tim-kearsipan-2026.lastudio-sync' : 'archive-team-2026.lastudio-sync'}
             </div>
             <div className="mt-0.5 text-[11px]" style={{ color: 'var(--la-ink-secondary)' }}>
               {lang === 'id' ? '+128 baris baru · 4 konflik terdeteksi · 1 transaksi aman' : '+128 new rows · 4 conflicts detected · 1 atomic transaction'}
@@ -250,11 +257,15 @@ export function ModuleVisual({ moduleKey, lang }: ModuleVisualProps) {
             </div>
             <div className="flex justify-between">
               <span>09:52 · EXPORT_SRIKANDI</span>
-              <span style={{ color: 'var(--la-ink-secondary)' }}>42 arsip</span>
+              <span style={{ color: 'var(--la-ink-secondary)' }}>
+                {lang === 'id' ? '42 arsip' : '42 records'}
+              </span>
             </div>
             <div className="flex justify-between">
               <span>09:30 · IMPORT_CSV</span>
-              <span style={{ color: 'var(--la-ink-secondary)' }}>110 buku</span>
+              <span style={{ color: 'var(--la-ink-secondary)' }}>
+                {lang === 'id' ? '110 buku' : '110 books'}
+              </span>
             </div>
           </div>
         </div>

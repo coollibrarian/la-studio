@@ -256,7 +256,13 @@ export async function getLatestRelease(): Promise<ReleaseInfo> {
         : null,
       highlights:
         parsedBullets.length > 0
-          ? { id: parsedBullets, en: parsedBullets }
+          ? {
+              id: parsedBullets,
+              en:
+                version === FALLBACK_RELEASE.version
+                  ? FALLBACK_HIGHLIGHTS.en
+                  : parsedBullets
+            }
           : FALLBACK_HIGHLIGHTS,
       rawNotes: body || undefined
     }

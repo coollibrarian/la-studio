@@ -59,8 +59,8 @@ interface GateAction {
 }
 
 const WORKSPACES = [
-  'Perpustakaan & Arsip Pusat',
-  'Unit Kearsipan II (Inaktif)'
+  { id: 'Perpustakaan & Arsip Pusat', en: 'Central Library & Archives' },
+  { id: 'Unit Kearsipan II (Inaktif)', en: 'Records Unit II (Inactive)' }
 ]
 
 export function AppPreviewWindow({ lang, version, installerUrl }: AppPreviewWindowProps) {
@@ -312,7 +312,7 @@ export function AppPreviewWindow({ lang, version, installerUrl }: AppPreviewWind
                 >
                   <span className="flex items-center gap-2 truncate">
                     <FolderKanban className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--la-accent)' }} />
-                    <span className="truncate">{WORKSPACES[workspaceIdx]}</span>
+                    <span className="truncate">{WORKSPACES[workspaceIdx][lang]}</span>
                   </span>
                   <ChevronDown className="h-3 w-3 shrink-0" style={{ color: 'var(--la-ink-muted)' }} />
                 </button>
