@@ -76,56 +76,56 @@ function parseHighlightLine(rawLine: string): ReleaseHighlight {
 const FALLBACK_HIGHLIGHTS: { id: ReleaseHighlight[]; en: ReleaseHighlight[] } = {
   id: [
     {
-      title: 'Tampilan Studio Hub v2.1.0 dengan 12 Ilustrasi Emas',
+      title: 'Kamus DDC Lengkap 13.412 Kelas & Perluasan Indonesia',
       detail:
-        'Grid 4 kolom modern dengan 12 ilustrasi vektor 2D emas kustom, badge ikon solid, filter kategori pill, dan pencarian modul instan.'
+        'Cakupan kelas 000 hingga 999 secara menyeluruh beserta perluasan khusus Indonesia untuk bahasa, sastra, geografi, sejarah, dan peta.'
     },
     {
-      title: 'Desain Sidebar Baru & Menu Bawah Lipat',
+      title: 'Jelajah Subjek & Kelas Utama DDC Dinamis',
       detail:
-        'Ikon 2D berwarna per kategori, brand LA Studio emas lebih tegas, serta kotak bawah profil dengan tombol lipat ke atas untuk Kelola Modul, Pengaturan, dan Panduan.'
+        'Modal eksplorasi berikon ilustrasi 2D yang merangkum tajuk subjek katalog lokal dan 10 kelas utama DDC secara otomatis untuk penyaringan cepat.'
     },
     {
-      title: 'Background Blueprint Perpustakaan & Kearsipan',
+      title: 'Tajuk Subjek, Jenis Bahan (GMD), dan Status Akses',
       detail:
-        'Latar belakang baru untuk Dark Mode (Obsidian) dan Light Mode (Ivory) pada area utama dan sidebar, disertai kontras kartu perkamen hangat pada mode terang.'
+        'Dukungan tajuk subjek dengan 3 paket saran bidang opsional (Umum, Pemerintahan & Hukum, Geospasial), filter GMD, serta status akses koleksi.'
     },
     {
-      title: 'Profil Pas Foto 3x4 & 6 Tautan Media Sosial',
+      title: 'Metadata Kartografi & Label Peta QR Code Luring',
       detail:
-        'Preview pas foto 3x4 langsung di bawah kartu profil lengkap dengan unduh JPG, plus tautan opsional LinkedIn, Facebook, Instagram, TikTok, X, dan WhatsApp yang bisa diklik.'
+        'Formulir khusus bahan peta (NLP, skala, proyeksi/datum, wilayah, laci/tabung), ekspor MARC21 034/255/506/650 & SLiMS CSV, serta cetak label peta ber-QR Code.'
     },
     {
-      title: 'Ikon Bendera Bahasa & Sinkronisasi Tim',
+      title: 'Perbaikan Stabilitas & Ikon Aplikasi Windows',
       detail:
-        'Pilihan bahasa Indonesia dan Inggris kini memakai ikon bendera bulat, tetap dilengkapi Paket Sinkronisasi Tim (.lastudio-sync), LAN Sync, OCR luring, dan Audit Log.'
+        'Perbaikan urutan React Hooks pada form katalog dan arsip, penyematan ikon resmi LA Studio pada Start Menu Windows, serta pembersihan otomatis installer lama.'
     }
   ],
   en: [
     {
-      title: 'Studio Hub v2.1.0 with 12 Custom Gold Illustrations',
+      title: 'Expanded 13,412-Class DDC Dictionary',
       detail:
-        '4-column grid featuring 12 flat 2D metallic-gold module illustrations, solid icon badges, pill category filters, and inline module search.'
+        'Complete 000 to 999 Dewey Decimal coverage with Indonesian extensions for language, literature, geography, history, and regional maps.'
     },
     {
-      title: 'Redesigned Sidebar & Collapsible Footer Menu',
+      title: 'Dynamic Subject & DDC Class Explorer',
       detail:
-        'Color-coded 2D sidebar icons, larger metallic-gold LA Studio branding, and a collapsible profile footer revealing Manage Modules, Settings, and Guide.'
+        'Illustrated 2D modal that automatically summarizes your catalog subjects and 10 main DDC classes for one-click collection filtering.'
     },
     {
-      title: 'Library & Archives Blueprint Backgrounds',
+      title: 'Subject Headings, Material Type (GMD), and Access Status',
       detail:
-        'New Dark Mode (Obsidian) and Light Mode (Ivory) backgrounds for both sidebar and main canvas, with crisp parchment card contrast in Light Mode.'
+        'Structured subject headings with three optional domain suggestion packs (General, Government & Law, Geospatial), GMD filtering, and access controls.'
     },
     {
-      title: '3x4 Portrait Preview & 6 Social Media Links',
+      title: 'Cartographic Metadata & Offline Map QR Labels',
       detail:
-        'Inline 3x4 portrait photo preview with JPG export alongside optional clickable links for LinkedIn, Facebook, Instagram, TikTok, X, and WhatsApp.'
+        'Dedicated map metadata fields (sheet number, scale, projection/datum, region, drawer/tube), MARC21 034/255/506/650 & SLiMS CSV export, and map QR labels.'
     },
     {
-      title: 'Language Flag Icons & Team Sync',
+      title: 'Stability Fixes & Windows Application Icon',
       detail:
-        'Circular Indonesia and UK flag icons in Display Language settings, building on .lastudio-sync packages, LAN Sync, offline OCR, and Audit Logs.'
+        'Resolved modal React Hook ordering issues, embedded official LA Studio icon metadata for Windows Start Menu shortcuts, and automated old build cleanup.'
     }
   ]
 }
@@ -133,24 +133,26 @@ const FALLBACK_HIGHLIGHTS: { id: ReleaseHighlight[]; en: ReleaseHighlight[] } = 
 const DEFAULT_GITHUB_REPO = 'coollibrarian/la-studio'
 
 const FALLBACK_RELEASE: ReleaseInfo = {
-  version: '2.1.0',
-  tagName: 'v2.1.0',
-  publishedAt: '2026-12-11T00:00:00Z',
-  releaseUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/tag/v2.1.0`,
+  version: '2.2.0',
+  tagName: 'v2.2.0',
+  publishedAt: '2026-12-12T00:00:00Z',
+  releaseUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/tag/v2.2.0`,
   releasesIndexUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases`,
   isLiveFromGitHub: false,
   repoConfigured: true,
   installer: {
-    name: 'LA-Studio-Setup-2.1.0.exe',
-    downloadUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/download/v2.1.0/LA-Studio-Setup-2.1.0.exe`,
-    sizeBytes: 117582146,
-    sizeLabel: '112.1 MB'
+    name: 'LA-Studio-Setup-2.2.0.exe',
+    downloadUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/download/v2.2.0/LA-Studio-Setup-2.2.0.exe`,
+    sizeBytes: 117736828,
+    sizeLabel: '112.3 MB',
+    sha256: 'f0c55affcc2128a3864f98e09cec157e46d8b1d087cdbfcbe1583dcaf464ada5'
   },
   portable: {
-    name: 'LA-Studio-Portable-2.1.0.exe',
-    downloadUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/download/v2.1.0/LA-Studio-Portable-2.1.0.exe`,
-    sizeBytes: 117289491,
-    sizeLabel: '111.9 MB'
+    name: 'LA-Studio-Portable-2.2.0.exe',
+    downloadUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/download/v2.2.0/LA-Studio-Portable-2.2.0.exe`,
+    sizeBytes: 117444188,
+    sizeLabel: '112.0 MB',
+    sha256: '279e909632b01911c5debce9520653b4c74835c22d226abbd214a28cd8fd3351'
   },
   highlights: FALLBACK_HIGHLIGHTS
 }

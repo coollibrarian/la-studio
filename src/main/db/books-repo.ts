@@ -1,10 +1,14 @@
-import type {
-  BatchBookSaveResult,
-  BatchDuplicateMode,
-  BookInput,
-  BookRecord,
-  BulkImportResult,
-  CustomMetadataField
+import {
+  EMPTY_CARTOGRAPHIC_META,
+  type BatchBookSaveResult,
+  type BatchDuplicateMode,
+  type BookAccessStatus,
+  type BookGmd,
+  type BookInput,
+  type BookRecord,
+  type BulkImportResult,
+  type CartographicMeta,
+  type CustomMetadataField
 } from '../../shared/types'
 import { getDatabase, persistDatabase } from './database'
 
@@ -35,6 +39,57 @@ function serializeCustomMetadata(fields: CustomMetadataField[]): string {
   return JSON.stringify(cleaned)
 }
 
+function parseCartographicMeta(raw: unknown): CartographicMeta {
+  if (typeof raw !== 'string' || !raw.trim()) return { ...EMPTY_CARTOGRAPHIC_META }
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed !== 'object' || parsed === null) return { ...EMPTY_CARTOGRAPHIC_META }
+    const obj = parsed as Partial<CartographicMeta>
+    return {
+      sheetNumber: typeof obj.sheetNumber === 'string' ? obj.sheetNumber.trim() : '',
+      scale: typeof obj.scale === 'string' ? obj.scale.trim() : '',
+      projection: typeof obj.projection === 'string' ? obj.projection.trim() : '',
+      region: typeof obj.region === 'string' ? obj.region.trim() : '',
+      storageLocation: typeof obj.storageLocation === 'string' ? obj.storageLocation.trim() : ''
+    }
+  } catch {
+    return { ...EMPTY_CARTOGRAPHIC_META }
+  }
+}
+
+function serializeCartographicMeta(meta?: CartographicMeta): string {
+  if (!meta) return '{}'
+  return JSON.stringify({
+    sheetNumber: (meta.sheetNumber ?? '').trim(),
+    scale: (meta.scale ?? '').trim(),
+    projection: (meta.projection ?? '').trim(),
+    region: (meta.region ?? '').trim(),
+    storageLocation: (meta.storageLocation ?? '').trim()
+  })
+}
+
+const VALID_GMDS: BookGmd[] = [
+  'Text',
+  'Cartographic Material',
+  'Technical Report',
+  'Electronic Resource',
+  'Serial'
+]
+
+const VALID_ACCESS: BookAccessStatus[] = ['Umum', 'Baca di Tempat', 'Terbatas']
+
+function normalizeGmd(raw: unknown): BookGmd {
+  return typeof raw === 'string' && (VALID_GMDS as string[]).includes(raw)
+    ? (raw as BookGmd)
+    : 'Text'
+}
+
+function normalizeAccessStatus(raw: unknown): BookAccessStatus {
+  return typeof raw === 'string' && (VALID_ACCESS as string[]).includes(raw)
+    ? (raw as BookAccessStatus)
+    : 'Umum'
+}
+
 function mapRowToBook(row: Record<string, unknown>): BookRecord {
   return {
     id: Number(row.id ?? 0),
@@ -48,6 +103,10 @@ function mapRowToBook(row: Record<string, unknown>): BookRecord {
     barcode: String(row.barcode ?? ''),
     copies: Number(row.copies ?? 1),
     notes: String(row.notes ?? ''),
+    subjects: String(row.subjects ?? ''),
+    gmd: normalizeGmd(row.gmd),
+    accessStatus: normalizeAccessStatus(row.access_status),
+    cartographicMeta: parseCartographicMeta(row.cartographic_meta),
     customMetadata: parseCustomMetadata(row.custom_metadata),
     createdAt: String(row.created_at ?? ''),
     updatedAt: String(row.updated_at ?? '')
@@ -62,14 +121,14 @@ export function listBooks(searchQuery = ''): BookRecord[] {
   const stmt = trimmed
     ? db.prepare(
         `SELECT * FROM books
-         WHERE title LIKE ? OR author LIKE ? OR isbn LIKE ? OR call_number LIKE ? OR barcode LIKE ? OR custom_metadata LIKE ?
+         WHERE title LIKE ? OR author LIKE ? OR isbn LIKE ? OR call_number LIKE ? OR barcode LIKE ? OR subjects LIKE ? OR gmd LIKE ? OR cartographic_meta LIKE ? OR custom_metadata LIKE ?
          ORDER BY id DESC`
       )
     : db.prepare('SELECT * FROM books ORDER BY id DESC')
 
   if (trimmed) {
     const pattern = `%${trimmed}%`
-    stmt.bind([pattern, pattern, pattern, pattern, pattern, pattern])
+    stmt.bind([pattern, pattern, pattern, pattern, pattern, pattern, pattern, pattern, pattern])
   }
 
   try {
@@ -87,9 +146,10 @@ export function createBook(input: BookInput): BookRecord {
   db.run(
     `INSERT INTO books (
       isbn, title, author, publisher, publish_year,
-      ddc_class, call_number, barcode, copies, notes, custom_metadata,
+      ddc_class, call_number, barcode, copies, notes,
+      subjects, gmd, access_status, cartographic_meta, custom_metadata,
       created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
     [
       input.isbn.trim(),
       input.title.trim(),
@@ -101,6 +161,10 @@ export function createBook(input: BookInput): BookRecord {
       input.barcode.trim(),
       Math.max(1, Math.floor(input.copies || 1)),
       input.notes.trim(),
+      (input.subjects ?? '').trim(),
+      normalizeGmd(input.gmd),
+      normalizeAccessStatus(input.accessStatus),
+      serializeCartographicMeta(input.cartographicMeta),
       serializeCustomMetadata(input.customMetadata)
     ]
   )
@@ -152,6 +216,10 @@ export function updateBook(id: number, input: BookInput): BookRecord {
       barcode = ?,
       copies = ?,
       notes = ?,
+      subjects = ?,
+      gmd = ?,
+      access_status = ?,
+      cartographic_meta = ?,
       custom_metadata = ?,
       updated_at = datetime('now')
      WHERE id = ?`,
@@ -166,6 +234,10 @@ export function updateBook(id: number, input: BookInput): BookRecord {
       input.barcode.trim(),
       Math.max(1, Math.floor(input.copies || 1)),
       input.notes.trim(),
+      (input.subjects ?? '').trim(),
+      normalizeGmd(input.gmd),
+      normalizeAccessStatus(input.accessStatus),
+      serializeCartographicMeta(input.cartographicMeta),
       serializeCustomMetadata(input.customMetadata),
       id
     ]

@@ -100,18 +100,34 @@ function buildSlimsCsv(books: BookRecord[]): string {
       'kota',
       'place'
     ])
-    const subjects = findMetaValue(book.customMetadata, ['subjek', 'topik', 'subjects'])
+    const subjects =
+      book.subjects?.trim() || findMetaValue(book.customMetadata, ['subjek', 'topik', 'subjects'])
+
+    const cartoParts: string[] = []
+    if (book.gmd === 'Cartographic Material' && book.cartographicMeta) {
+      if (book.cartographicMeta.sheetNumber) cartoParts.push(`NLP: ${book.cartographicMeta.sheetNumber}`)
+      if (book.cartographicMeta.scale) cartoParts.push(`Skala: ${book.cartographicMeta.scale}`)
+      if (book.cartographicMeta.projection) cartoParts.push(`Proyeksi: ${book.cartographicMeta.projection}`)
+      if (book.cartographicMeta.region) cartoParts.push(`Wilayah: ${book.cartographicMeta.region}`)
+      if (book.cartographicMeta.storageLocation)
+        cartoParts.push(`Lokasi Peta: ${book.cartographicMeta.storageLocation}`)
+    }
 
     const extraNotes = book.customMetadata
       .filter((f) => !mappedAliases.has(f.key.toLowerCase()) && f.value)
       .map((f) => `${f.key}: ${f.value}`)
       .join(' | ')
 
-    const combinedNotes = [book.notes, extraNotes].filter(Boolean).join(' — ')
+    const accessNote =
+      book.accessStatus && book.accessStatus !== 'Umum' ? `Akses: ${book.accessStatus}` : ''
+
+    const combinedNotes = [book.notes, cartoParts.join(' | '), accessNote, extraNotes]
+      .filter(Boolean)
+      .join(' — ')
 
     return [
       book.title,
-      'Text',
+      book.gmd || 'Text',
       edition,
       book.isbn,
       book.publisher,
@@ -256,15 +272,41 @@ function buildMarc21Mrk(books: BookRecord[]): string {
         '[S.l.]'
       const edition = findMetaValue(book.customMetadata, ['edisi', 'edition'])
       const collation = findMetaValue(book.customMetadata, ['kolasi', 'halaman', 'collation'])
-      const subject = findMetaValue(book.customMetadata, ['subjek', 'topik', 'subjects'])
+      const subjectRaw =
+        book.subjects?.trim() || findMetaValue(book.customMetadata, ['subjek', 'topik', 'subjects'])
+      const subjectList = subjectRaw
+        .split(/[;,]/)
+        .map((s) => s.trim())
+        .filter(Boolean)
 
-      const lines: string[] = ['=LDR  00000nam a2200000 a 4500']
+      const isCarto = book.gmd === 'Cartographic Material'
+      const lines: string[] = [
+        isCarto ? '=LDR  00000nem a2200000 a 4500' : '=LDR  00000nam a2200000 a 4500'
+      ]
       if (book.isbn) lines.push(`=020  \\\\$a${book.isbn}`)
+      if (isCarto && book.cartographicMeta?.scale) {
+        const cleanScale = book.cartographicMeta.scale.replace(/^1\s*:\s*/i, '').replace(/[.,\s]/g, '')
+        if (cleanScale) lines.push(`=034  1\\$aa$b${cleanScale}`)
+      }
       if (book.ddcClass) lines.push(`=082  04$a${book.ddcClass}$223`)
       if (book.callNumber) lines.push(`=090  \\\\$a${book.callNumber}`)
       if (book.author) lines.push(`=100  1\\$a${book.author}.`)
-      lines.push(`=245  10$a${book.title}${book.author ? ` /$c${book.author}.` : '.'}`)
+      lines.push(
+        `=245  10$a${book.title}${isCarto ? ' $h[cartographic material]' : ''}${book.author ? ` /$c${book.author}.` : '.'}`
+      )
       if (edition) lines.push(`=250  \\\\$a${edition}.`)
+      if (isCarto && book.cartographicMeta) {
+        const { scale, projection, region, sheetNumber } = book.cartographicMeta
+        const m255 = [
+          scale ? `$aSkala ${scale}` : '',
+          projection ? `$b${projection}` : '',
+          region ? `$c(${region})` : ''
+        ]
+          .filter(Boolean)
+          .join(' ; ')
+        if (m255) lines.push(`=255  \\\\${m255}.`)
+        if (sheetNumber) lines.push(`=500  \\\\$aNomor Lembar Peta (NLP): ${sheetNumber}.`)
+      }
       if (book.publisher || book.publishYear) {
         lines.push(
           `=264  \\1$a${place} :$b${book.publisher || '[s.n.]'},$c${book.publishYear || '[n.d.]'}.`
@@ -272,7 +314,12 @@ function buildMarc21Mrk(books: BookRecord[]): string {
       }
       if (collation) lines.push(`=300  \\\\$a${collation}`)
       if (book.notes) lines.push(`=500  \\\\$a${book.notes}`)
-      if (subject) lines.push(`=650  \\0$a${subject}.`)
+      if (book.accessStatus && book.accessStatus !== 'Umum') {
+        lines.push(`=506  \\\\$aStatus akses koleksi: ${book.accessStatus}.`)
+      }
+      for (const subj of subjectList) {
+        lines.push(`=650  \\0$a${subj}.`)
+      }
       if (book.barcode) {
         lines.push(`=952  \\\\$p${book.barcode}$o${book.callNumber || book.ddcClass}$t${book.copies}`)
       }

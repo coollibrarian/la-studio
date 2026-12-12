@@ -43,6 +43,7 @@ export function LabelsPage(): React.JSX.Element {
   // Tab 1: DDC Directory + Call Number Builder state
   const [ddcSearch, setDdcSearch] = useState('')
   const [ddcClassFilter, setDdcClassFilter] = useState('school')
+  const [ddcVisibleLimit, setDdcVisibleLimit] = useState(120)
   const [prefix, setPrefix] = useState('')
   const [ddcCode, setDdcCode] = useState('813')
   const [author, setAuthor] = useState('Andrea Hirata')
@@ -96,6 +97,11 @@ export function LabelsPage(): React.JSX.Element {
       )
     })
   }, [ddcSearch, ddcClassFilter])
+
+  const visibleDdc = useMemo(
+    () => filteredDdc.slice(0, ddcVisibleLimit),
+    [filteredDdc, ddcVisibleLimit]
+  )
 
   const computedCallNumber = useMemo(
     () => manualCallNumber.trim() || generateCallNumber(ddcCode, author, title, prefix),
@@ -159,7 +165,11 @@ export function LabelsPage(): React.JSX.Element {
         title: b.title,
         callNumber: b.callNumber || generateCallNumber(b.ddcClass, b.author, b.title),
         barcode: b.barcode || `B${String(b.id).padStart(5, '0')}`,
-        copies: b.copies
+        copies: b.copies,
+        sheetNumber: b.cartographicMeta?.sheetNumber,
+        scale: b.cartographicMeta?.scale,
+        region: b.cartographicMeta?.region,
+        storageLocation: b.cartographicMeta?.storageLocation
       }))
     return [...fromCatalog, ...customQueue]
   }, [catalogBooks, selectedBookIds, customQueue])
@@ -289,10 +299,13 @@ export function LabelsPage(): React.JSX.Element {
               <input
                 type="text"
                 value={ddcSearch}
-                onChange={(e) => setDdcSearch(e.target.value)}
+                onChange={(e) => {
+                  setDdcSearch(e.target.value)
+                  setDdcVisibleLimit(120)
+                }}
                 placeholder={tr(
-                  'Cari subjek: matematika, islam, novel, sejarah indonesia, komputer...',
-                  'Search subject: mathematics, religion, fiction, history, computer...'
+                  'Cari subjek atau nomor DDC: kartografi, peta, 526, 912.598, matematika, islam...',
+                  'Search subject or DDC code: cartography, maps, 526, 912.598, mathematics...'
                 )}
                 className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pr-3 pl-9 text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
@@ -304,7 +317,10 @@ export function LabelsPage(): React.JSX.Element {
                 <button
                   key={cls.code}
                   type="button"
-                  onClick={() => setDdcClassFilter(cls.code)}
+                  onClick={() => {
+                    setDdcClassFilter(cls.code)
+                    setDdcVisibleLimit(120)
+                  }}
                   className={cn(
                     'rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
                     ddcClassFilter === cls.code
@@ -317,9 +333,24 @@ export function LabelsPage(): React.JSX.Element {
               ))}
             </div>
 
+            {/* Result count summary */}
+            <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+              <span>
+                {tr(
+                  `Menampilkan ${visibleDdc.length.toLocaleString('id-ID')} dari ${filteredDdc.length.toLocaleString('id-ID')} kelas DDC`,
+                  `Showing ${visibleDdc.length.toLocaleString('en-US')} of ${filteredDdc.length.toLocaleString('en-US')} DDC classes`
+                )}
+              </span>
+              {filteredDdc.length > ddcVisibleLimit && (
+                <span className="text-[10px] opacity-80">
+                  {tr('Ketik kata kunci untuk menyaring lebih spesifik', 'Type keywords to narrow down')}
+                </span>
+              )}
+            </div>
+
             {/* Scrollable DDC list */}
-            <div className="mt-3 max-h-[420px] space-y-1.5 overflow-y-auto pr-1">
-              {filteredDdc.map((item) => {
+            <div className="mt-2 max-h-[420px] space-y-1.5 overflow-y-auto pr-1">
+              {visibleDdc.map((item) => {
                 const selected = ddcCode === item.code
                 return (
                   <button
@@ -361,6 +392,19 @@ export function LabelsPage(): React.JSX.Element {
                   </button>
                 )
               })}
+
+              {filteredDdc.length > ddcVisibleLimit && (
+                <button
+                  type="button"
+                  onClick={() => setDdcVisibleLimit((prev) => prev + 120)}
+                  className="w-full rounded-lg border border-dashed border-slate-300 py-2 text-center text-xs font-medium text-indigo-600 transition-colors hover:border-indigo-400 hover:bg-indigo-50/50 dark:border-slate-700 dark:text-indigo-400 dark:hover:bg-indigo-950/30"
+                >
+                  {tr(
+                    `Tampilkan 120 kelas lagi (${(filteredDdc.length - ddcVisibleLimit).toLocaleString('id-ID')} tersisa)`,
+                    `Show 120 more classes (${(filteredDdc.length - ddcVisibleLimit).toLocaleString('en-US')} remaining)`
+                  )}
+                </button>
+              )}
             </div>
           </div>
 
@@ -655,7 +699,8 @@ export function LabelsPage(): React.JSX.Element {
                   [
                     { id: 'combined', label: tr('Punggung + Barcode', 'Spine + Barcode') },
                     { id: 'spine', label: tr('Punggung Saja', 'Spine Only') },
-                    { id: 'barcode', label: tr('Barcode Saja', 'Barcode Only') }
+                    { id: 'barcode', label: tr('Barcode Saja', 'Barcode Only') },
+                    { id: 'map-qr', label: tr('Label Peta + QR', 'Map / Tube + QR') }
                   ] as const
                 ).map((opt) => (
                   <button

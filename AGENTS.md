@@ -7,8 +7,8 @@
 - **Goal**: Reduce repetitive manual work (book cataloging, DDC call number & barcode label printing, SLiMS CSV export, archive listing, retention schedule calculation, box labeling, and bulk file renaming) in a clean, offline-ready desktop app.
 - **Target Users**: Librarians (Perpustakaan Sekolah, Universitas, Instansi, Umum) and archivists / records staff (Unit Kearsipan Instansi, Kampus, Kantor, Organisasi).
 - **UI Language**: Bilingual Bahasa Indonesia (`id`) & English (`en`) synchronized across all features, modals, and PDF templates; codebase, comments, and identifiers in English.
-- **Version**: `v2.1.0`
-- **Status**: v2.1.0 complete (UI Refresh Studio Hub 4-kolom dengan 12 ilustrasi vektor emas, Sidebar ikon 2D berwarna & footer lipat, Background blueprint Dark/Light, Ikon bendera bahasa ID/EN, Profil Pas Foto 3x4 & 6 tautan media sosial, serta Website Resmi Next.js di `web/`)
+- **Version**: `v2.2.0`
+- **Status**: v2.2.0 complete (Kamus DDC 13.412 kelas lengkap 000–999 + perluasan Indonesia, Tajuk Subjek & 3 Paket Preset Bidang opsional [Umum, Pemerintahan & Hukum, Geospasial], Jenis Bahan GMD & Status Akses, Metadata Kartografi/Peta standar MARC21 034/255 & SLiMS, Jelajah Subjek & Kelas Utama DDC dinamis di Katalog, serta Preset Cetak Label Peta/Tabung + QR Code Offline)
 
 ---
 
@@ -174,8 +174,10 @@ e:\LA Studio\
 ### Completed (v2.1.0)
 - [x] Phase 27: UI Refresh v2.1.0 — Studio Hub 4-kolom dengan 12 ilustrasi vektor 2D emas & pencarian modul inline, Sidebar ikon 2D berwarna & kotak profil bawah lipat, Background blueprint perpustakaan/kearsipan Dark & Light Mode, Ikon bendera bahasa ID/EN di Pengaturan, Preview Pas Foto 3×4 + 6 tautan media sosial klik-langsung di Profil, serta Website Resmi One-Page Next.js (`web/`) terintegrasi GitHub Releases API
 
-### Future Ideas (v2.2+)
-- [ ] Upgrade Kamus DDC Bawaan ke Ringkasan Ketiga DDC (1.000 Seksi `000`–`999` + Perluasan Islam Perpusnas `2X0`–`2X9`)
+### Completed (v2.2.0)
+- [x] Phase 28: Perpustakaan Umum & Khusus Instansi — Kamus DDC 13.412 kelas (000–999 + perluasan Indonesia `499.221`, `899.221`, `912.598`, `915.98`, `959.8`), Tajuk Subjek (`subjects`) + saran subjek dinamis dari katalog & 3 paket preset opsional (Umum/Pendidikan, Pemerintahan & Hukum, Geospasial & Lingkungan), Jenis Bahan (GMD) & Status Akses Koleksi, Metadata Kartografi/Peta (NLP, Skala, Proyeksi/Datum, Wilayah, Lokasi Laci/Tabung), Ekspor SLiMS CSV (`gmd_name`, `subjects`) & MARC21 (`034`, `255`, `506`, `650`), Jelajah Subjek Katalog & Kelas Utama DDC (000–900) dinamis, serta Preset Cetak Label Peta / Tabung Peta + QR Code Offline
+
+### Future Ideas (v2.3+)
 
 ---
 

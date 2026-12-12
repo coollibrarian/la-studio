@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BookmarkCheck, Loader2, Plus, Search, Tags, Trash2, X } from 'lucide-react'
-import type {
-  BookInput,
-  BookRecord,
-  CustomMetadataField,
-  DdcDictionaryEntry
+import { BookmarkCheck, Compass, Loader2, Map as MapIcon, Plus, Search, Tags, Trash2, X } from 'lucide-react'
+import {
+  EMPTY_CARTOGRAPHIC_META,
+  type BookAccessStatus,
+  type BookGmd,
+  type BookInput,
+  type BookRecord,
+  type CartographicMeta,
+  type CustomMetadataField,
+  type DdcDictionaryEntry
 } from '../../../../shared/types'
 import { IconCallNumberStamp } from '../../components/ui/studio-icons'
 import { cn } from '../../utils/cn'
@@ -16,11 +20,20 @@ import {
   SCHOOL_DDC_PRESETS
 } from '../../utils/ddc-helper'
 import { suggestDdcClasses } from '../../utils/smart-assist'
+import {
+  BOOK_ACCESS_OPTIONS,
+  BOOK_GMD_OPTIONS,
+  SUBJECT_PRESET_PACKS,
+  parseSubjectTags,
+  toggleSubjectTag,
+  type SubjectPresetPackId
+} from '../../utils/subject-presets'
 
 interface BookFormModalProps {
   open: boolean
   editingBook: BookRecord | null
   nextSequence: number
+  existingSubjects?: string[]
   onClose: () => void
   onSaved: (message: string) => Promise<void>
 }
@@ -36,6 +49,10 @@ const EMPTY_FORM: BookInput = {
   barcode: '',
   copies: 1,
   notes: '',
+  subjects: '',
+  gmd: 'Text',
+  accessStatus: 'Umum',
+  cartographicMeta: { ...EMPTY_CARTOGRAPHIC_META },
   customMetadata: []
 }
 
@@ -99,6 +116,7 @@ export function BookFormModal({
   open,
   editingBook,
   nextSequence,
+  existingSubjects = [],
   onClose,
   onSaved
 }: BookFormModalProps): React.JSX.Element | null {
@@ -106,6 +124,7 @@ export function BookFormModal({
   const [form, setForm] = useState<BookInput>(EMPTY_FORM)
   const [customDdc, setCustomDdc] = useState<DdcDictionaryEntry[]>([])
   const [showDdcSuggestions, setShowDdcSuggestions] = useState(false)
+  const [subjectPack, setSubjectPack] = useState<'catalog' | SubjectPresetPackId>('general')
   const [lookingUp, setLookingUp] = useState(false)
   const [lookupStatus, setLookupStatus] = useState<{
     type: 'info' | 'success' | 'error'
@@ -138,12 +157,20 @@ export function BookFormModal({
         barcode: editingBook.barcode,
         copies: editingBook.copies,
         notes: editingBook.notes,
+        subjects: editingBook.subjects ?? '',
+        gmd: editingBook.gmd ?? 'Text',
+        accessStatus: editingBook.accessStatus ?? 'Umum',
+        cartographicMeta: {
+          ...EMPTY_CARTOGRAPHIC_META,
+          ...(editingBook.cartographicMeta ?? {})
+        },
         customMetadata: editingBook.customMetadata.map((m) => ({ ...m }))
       })
     } else {
       setForm({
         ...EMPTY_FORM,
         barcode: generateDefaultBarcode(nextSequence),
+        cartographicMeta: { ...EMPTY_CARTOGRAPHIC_META },
         customMetadata: []
       })
     }
@@ -180,7 +207,25 @@ export function BookFormModal({
       .slice(0, 8)
   }, [mergedDdcList, form.ddcClass])
 
+  const smartDdcRecommendations = useMemo(
+    () => suggestDdcClasses(`${form.title} ${form.subjects ?? ''} ${form.notes}`, customDdc, 3),
+    [form.title, form.subjects, form.notes, customDdc]
+  )
+
   if (!open) return null
+
+  const activeSubjectTags = parseSubjectTags(form.subjects ?? '')
+
+  const updateCartoField = (key: keyof CartographicMeta, value: string): void => {
+    setForm((prev) => ({
+      ...prev,
+      cartographicMeta: {
+        ...EMPTY_CARTOGRAPHIC_META,
+        ...(prev.cartographicMeta ?? {}),
+        [key]: value
+      }
+    }))
+  }
 
   const applyDdcCode = (code: string): void => {
     setForm((prev) => ({
@@ -232,11 +277,6 @@ export function BookFormModal({
       setLookupStatus({ type: 'error', text: res.message })
     }
   }
-
-  const smartDdcRecommendations = useMemo(
-    () => suggestDdcClasses(`${form.title} ${form.notes}`, customDdc, 3),
-    [form.title, form.notes, customDdc]
-  )
 
   const handleAutoCallNumber = (): void => {
     const generated = generateCallNumber(form.ddcClass, form.author, form.title)
@@ -592,6 +632,262 @@ export function BookFormModal({
                 </button>
               </div>
             </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[var(--la-ink-secondary)]">
+                {tr('Jenis Bahan (GMD)', 'Material Type (GMD)')}
+              </label>
+              <select
+                value={form.gmd ?? 'Text'}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, gmd: e.target.value as BookGmd }))
+                }
+                className="la-input mt-1 w-full rounded-lg px-3 py-2 text-sm"
+              >
+                {BOOK_GMD_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {isEn ? opt.labelEn : opt.labelId}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[var(--la-ink-secondary)]">
+                {tr('Status Akses Koleksi', 'Collection Access Status')}
+              </label>
+              <select
+                value={form.accessStatus ?? 'Umum'}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, accessStatus: e.target.value as BookAccessStatus }))
+                }
+                className="la-input mt-1 w-full rounded-lg px-3 py-2 text-sm"
+              >
+                {BOOK_ACCESS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {isEn ? opt.labelEn : opt.labelId}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Tajuk Subjek & Quick Picker Universal / Opsional per Bidang */}
+            <div className="sm:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-xs font-medium text-[var(--la-ink-secondary)]">
+                  {tr('Tajuk Subjek (SLiMS Topic / MARC 650)', 'Subject Headings (SLiMS Topic / MARC 650)')}
+                </label>
+                <span className="text-[10px] text-[var(--la-ink-muted)]">
+                  {tr('Pisahkan dengan titik koma (;)', 'Separate with semicolons (;)')}
+                </span>
+              </div>
+              <input
+                type="text"
+                value={form.subjects ?? ''}
+                onChange={(e) => setForm((prev) => ({ ...prev, subjects: e.target.value }))}
+                placeholder={tr(
+                  'Contoh: Sejarah Indonesia; Manajemen; Sistem Informasi',
+                  'e.g., History; Management; Information Systems'
+                )}
+                className="la-input mt-1 w-full rounded-lg px-3 py-2 text-sm"
+              />
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--la-ink-muted)]">
+                  <Compass className="h-3 w-3 text-[var(--la-accent)]" />
+                  {tr('Saran Subjek:', 'Subject Suggestions:')}
+                </span>
+                <select
+                  aria-label={tr('Pilih Paket Preset Subjek', 'Choose Subject Preset Pack')}
+                  value={subjectPack}
+                  onChange={(e) =>
+                    setSubjectPack(e.target.value as 'catalog' | SubjectPresetPackId)
+                  }
+                  className="la-input rounded-md px-2 py-0.5 text-[10.5px]"
+                >
+                  {existingSubjects.length > 0 && (
+                    <option value="catalog">
+                      {tr('Subjek Katalog Ini', 'This Catalog')} ({existingSubjects.length})
+                    </option>
+                  )}
+                  {SUBJECT_PRESET_PACKS.map((pack) => (
+                    <option key={pack.id} value={pack.id}>
+                      {isEn ? pack.labelEn : pack.labelId}
+                    </option>
+                  ))}
+                </select>
+
+                {subjectPack === 'catalog' ? (
+                  existingSubjects.slice(0, 16).map((tag) => {
+                    const selected = activeSubjectTags.some(
+                      (t) => t.toLowerCase() === tag.toLowerCase()
+                    )
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            subjects: toggleSubjectTag(prev.subjects ?? '', tag)
+                          }))
+                        }
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium transition-colors',
+                          selected
+                            ? 'border-[var(--la-border-gold-strong)] bg-[var(--la-accent-soft)] text-[var(--la-accent)]'
+                            : 'border-[var(--la-border)] bg-[var(--la-surface-subtle)] text-[var(--la-ink-secondary)] hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)]'
+                        )}
+                      >
+                        <span>{tag}</span>
+                      </button>
+                    )
+                  })
+                ) : (
+                  (
+                    SUBJECT_PRESET_PACKS.find((p) => p.id === subjectPack) ??
+                    SUBJECT_PRESET_PACKS[0]
+                  ).presets.map((preset) => {
+                    const tagLabel = isEn ? preset.labelEn : preset.labelId
+                    const selected = activeSubjectTags.some(
+                      (t) =>
+                        t.toLowerCase() === preset.labelId.toLowerCase() ||
+                        t.toLowerCase() === preset.labelEn.toLowerCase()
+                    )
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          const nextSubjects = toggleSubjectTag(form.subjects ?? '', tagLabel)
+                          setForm((prev) => {
+                            const shouldFillDdc = !selected && !prev.ddcClass.trim()
+                            const nextDdc = shouldFillDdc ? preset.recommendedDdc : prev.ddcClass
+                            const nextCall =
+                              shouldFillDdc && !prev.callNumber.trim()
+                                ? generateCallNumber(nextDdc, prev.author, prev.title)
+                                : prev.callNumber
+                            return {
+                              ...prev,
+                              subjects: nextSubjects,
+                              ddcClass: nextDdc,
+                              callNumber: nextCall,
+                              gmd:
+                                !selected && preset.suggestedGmd && (prev.gmd ?? 'Text') === 'Text'
+                                  ? preset.suggestedGmd
+                                  : prev.gmd
+                            }
+                          })
+                        }}
+                        title={`DDC ${preset.recommendedDdc}`}
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium transition-colors',
+                          selected
+                            ? 'border-[var(--la-border-gold-strong)] bg-[var(--la-accent-soft)] text-[var(--la-accent)]'
+                            : 'border-[var(--la-border)] bg-[var(--la-surface-subtle)] text-[var(--la-ink-secondary)] hover:border-[var(--la-border-strong)] hover:text-[var(--la-ink)]'
+                        )}
+                      >
+                        <span>{tagLabel}</span>
+                        <span className="font-mono text-[9.5px] opacity-70">
+                          {preset.recommendedDdc}
+                        </span>
+                      </button>
+                    )
+                  })
+                )}
+              </div>
+            </div>
+
+            {/* Metadata Kartografi / Peta (otomatis tampil saat GMD = Cartographic Material) */}
+            {form.gmd === 'Cartographic Material' && (
+              <div className="sm:col-span-2 rounded-xl border border-[var(--la-border-gold)] bg-[var(--la-accent-soft)]/50 p-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[var(--la-accent)]">
+                    <MapIcon className="h-4 w-4" />
+                    <span>
+                      {tr(
+                        'Metadata Kartografi & Peta (MARC21 034 & 255)',
+                        'Cartographic & Map Metadata (MARC21 034 & 255)'
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {['1:25.000', '1:50.000', '1:250.000'].map((sc) => (
+                      <button
+                        key={sc}
+                        type="button"
+                        onClick={() => updateCartoField('scale', sc)}
+                        className="rounded border border-[var(--la-border-gold)] bg-[var(--la-surface)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--la-ink-secondary)] hover:text-[var(--la-accent)]"
+                      >
+                        {sc}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div>
+                    <label className="block text-[11px] font-medium text-[var(--la-ink-secondary)]">
+                      {tr('Nomor Lembar Peta (NLP)', 'Map Sheet Number (NLP)')}
+                    </label>
+                    <input
+                      type="text"
+                      value={form.cartographicMeta?.sheetNumber ?? ''}
+                      onChange={(e) => updateCartoField('sheetNumber', e.target.value)}
+                      placeholder="Contoh: 1209-143"
+                      className="la-input mt-1 w-full rounded-lg px-2.5 py-1.5 font-mono text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[var(--la-ink-secondary)]">
+                      {tr('Skala Peta', 'Map Scale')}
+                    </label>
+                    <input
+                      type="text"
+                      value={form.cartographicMeta?.scale ?? ''}
+                      onChange={(e) => updateCartoField('scale', e.target.value)}
+                      placeholder="Contoh: 1:25.000"
+                      className="la-input mt-1 w-full rounded-lg px-2.5 py-1.5 font-mono text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[var(--la-ink-secondary)]">
+                      {tr('Proyeksi & Datum', 'Projection & Datum')}
+                    </label>
+                    <input
+                      type="text"
+                      value={form.cartographicMeta?.projection ?? ''}
+                      onChange={(e) => updateCartoField('projection', e.target.value)}
+                      placeholder="UTM Zone 48S / SRGI 2013"
+                      className="la-input mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[var(--la-ink-secondary)]">
+                      {tr('Cakupan Wilayah', 'Geographic Coverage')}
+                    </label>
+                    <input
+                      type="text"
+                      value={form.cartographicMeta?.region ?? ''}
+                      onChange={(e) => updateCartoField('region', e.target.value)}
+                      placeholder="Contoh: Kab. Bogor, Jawa Barat"
+                      className="la-input mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-medium text-[var(--la-ink-secondary)]">
+                      {tr('Lokasi Laci / Tabung Peta', 'Map Cabinet / Tube Location')}
+                    </label>
+                    <input
+                      type="text"
+                      value={form.cartographicMeta?.storageLocation ?? ''}
+                      onChange={(e) => updateCartoField('storageLocation', e.target.value)}
+                      placeholder="Contoh: Lemari Peta A - Laci 03 / Tabung T-12"
+                      className="la-input mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-medium text-[var(--la-ink-secondary)]">

@@ -156,6 +156,10 @@ function runMigrations(database: Database): void {
       barcode TEXT DEFAULT '',
       copies INTEGER NOT NULL DEFAULT 1,
       notes TEXT DEFAULT '',
+      subjects TEXT NOT NULL DEFAULT '',
+      gmd TEXT NOT NULL DEFAULT 'Text',
+      access_status TEXT NOT NULL DEFAULT 'Umum',
+      cartographic_meta TEXT NOT NULL DEFAULT '{}',
       custom_metadata TEXT NOT NULL DEFAULT '[]',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -300,23 +304,34 @@ function runMigrations(database: Database): void {
     );
   `)
 
-  // Safe migration for existing local databases created before custom_metadata existed
+  // Safe migrations for existing local databases created prior to v2.2.0
   const colStmt = database.prepare('PRAGMA table_info(books)')
-  let hasCustomMetadata = false
+  const existingCols = new Set<string>()
   try {
     while (colStmt.step()) {
       const row = colStmt.getAsObject()
-      if (row.name === 'custom_metadata') {
-        hasCustomMetadata = true
-        break
+      if (typeof row.name === 'string') {
+        existingCols.add(row.name)
       }
     }
   } finally {
     colStmt.free()
   }
 
-  if (!hasCustomMetadata) {
+  if (!existingCols.has('custom_metadata')) {
     database.run("ALTER TABLE books ADD COLUMN custom_metadata TEXT NOT NULL DEFAULT '[]'")
+  }
+  if (!existingCols.has('subjects')) {
+    database.run("ALTER TABLE books ADD COLUMN subjects TEXT NOT NULL DEFAULT ''")
+  }
+  if (!existingCols.has('gmd')) {
+    database.run("ALTER TABLE books ADD COLUMN gmd TEXT NOT NULL DEFAULT 'Text'")
+  }
+  if (!existingCols.has('access_status')) {
+    database.run("ALTER TABLE books ADD COLUMN access_status TEXT NOT NULL DEFAULT 'Umum'")
+  }
+  if (!existingCols.has('cartographic_meta')) {
+    database.run("ALTER TABLE books ADD COLUMN cartographic_meta TEXT NOT NULL DEFAULT '{}'")
   }
 }
 

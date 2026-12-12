@@ -175,22 +175,22 @@ export const SITE_COPY: Record<Lang, SiteCopy> = {
             'Percepat pengolahan koleksi dengan dukungan pemindai barcode USB, rekomendasi kelas DDC luring, preset stiker presisi, stock opname, serta sirkulasi ringan.',
           features: [
             {
-              title: 'Katalog Cepat, Batch ISBN, dan Pemindai USB',
+              title: 'Katalog Cepat, Jenis Bahan (GMD), dan Jelajah Subjek',
               detail:
-                'Ambil metadata buku melalui ISBN atau pindai langsung menggunakan barcode scanner USB, dilengkapi impor massal CSV dengan pemetaan kolom otomatis.',
-              tag: 'ISBN & CSV'
+                'Ambil metadata via ISBN atau pemindai USB, kelola tajuk subjek, jenis bahan, status akses, metadata peta (MARC21 034/255), serta jelajah subjek dan kelas DDC dinamis.',
+              tag: 'ISBN, GMD & Peta'
             },
             {
-              title: 'Smart DDC Assist dan Kamus Kustom',
+              title: 'Kamus DDC 13.412 Kelas dan Smart DDC Assist',
               detail:
-                'Dapatkan tiga rekomendasi kelas DDC secara luring berdasarkan judul dan subjek buku, didukung kamus DDC bawaan maupun kamus kustom yang dapat diimpor sendiri.',
-              tag: 'DDC 000-999'
+                'Telusuri 13.412 kelas DDC lengkap 000 hingga 999 beserta perluasan Indonesia dan rekomendasi kelas otomatis luring, plus dukungan kamus DDC kustom.',
+              tag: '13.412 DDC'
             },
             {
-              title: 'Cetak Label Punggung dan Barcode Presisi',
+              title: 'Cetak Label Punggung, Barcode, dan Label Peta QR',
               detail:
-                'Tersedia preset kertas A4, Tom & Jerry 103 dan 121, serta printer thermal 50x30mm dan 80x40mm lengkap dengan kode warna DDC.',
-              tag: 'PDF & Thermal'
+                'Tersedia preset kertas A4, Tom & Jerry 103 dan 121, thermal 50x30mm dan 80x40mm dengan kode warna DDC, serta label peta atau tabung peta ber-QR Code luring.',
+              tag: 'PDF, Thermal & QR'
             },
             {
               title: 'Stock Opname, Sirkulasi, dan Laporan Akreditasi',
@@ -462,22 +462,22 @@ export const SITE_COPY: Record<Lang, SiteCopy> = {
             'Streamline cataloging with USB barcode scanner support, offline DDC suggestions, precision sticker presets, persistent stocktaking, and lightweight circulation.',
           features: [
             {
-              title: 'Fast Cataloging, Batch ISBN, and USB Scanner',
+              title: 'Fast Cataloging, Material Types (GMD), and Subject Explorer',
               detail:
-                'Fetch book metadata via ISBN or scan directly with a USB barcode reader, supported by bulk CSV import with automatic column mapping.',
-              tag: 'ISBN & CSV'
+                'Fetch metadata via ISBN or USB scanner, manage subject headings, material types, access status, cartographic metadata (MARC21 034/255), and dynamic subject browsing.',
+              tag: 'ISBN, GMD & Maps'
             },
             {
-              title: 'Smart DDC Assist and Custom Dictionaries',
+              title: '13,412-Class DDC Dictionary and Smart DDC Assist',
               detail:
-                'Receive three offline DDC class recommendations from titles and subjects, backed by built-in and custom importable DDC dictionaries.',
-              tag: 'DDC 000-999'
+                'Browse 13,412 built-in DDC classes from 000 to 999 with Indonesian extensions, offline class recommendations, and custom importable DDC dictionaries.',
+              tag: '13,412 DDC'
             },
             {
-              title: 'Precision Spine Label and Barcode Printing',
+              title: 'Spine Labels, Barcodes, and Offline Map QR Labels',
               detail:
-                'Includes presets for A4, Tom & Jerry 103 and 121, and 50x30mm or 80x40mm thermal printers with DDC color coding.',
-              tag: 'PDF & Thermal'
+                'Includes presets for A4, Tom & Jerry 103 and 121, 50x30mm or 80x40mm thermal printers with DDC color coding, plus offline QR labels for map drawers and tubes.',
+              tag: 'PDF, Thermal & QR'
             },
             {
               title: 'Stock Opname, Circulation, and Accreditation Reports',

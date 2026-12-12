@@ -206,6 +206,11 @@ export function ArchiveFormModal({
     [form.year, form.retentionActive, form.retentionInactive, form.finalAction]
   )
 
+  const smartJraRecommendations = useMemo(
+    () => suggestJraSchedules(form.description, customJra, 3),
+    [form.description, customJra]
+  )
+
   if (!open) return null
 
   const applyPreset = (code: string): void => {
@@ -271,11 +276,6 @@ export function ArchiveFormModal({
       setExistingAttachments((prev) => prev.filter((a) => a.id !== attachmentId))
     }
   }
-
-  const smartJraRecommendations = useMemo(
-    () => suggestJraSchedules(form.description, customJra, 3),
-    [form.description, customJra]
-  )
 
   const handleScanOcrAutoFill = async (): Promise<void> => {
     const picked = await window.laStudio.ocr.pickImage()

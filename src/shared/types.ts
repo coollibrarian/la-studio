@@ -111,6 +111,31 @@ export interface CustomMetadataField {
   value: string
 }
 
+export type BookGmd =
+  | 'Text'
+  | 'Cartographic Material'
+  | 'Technical Report'
+  | 'Electronic Resource'
+  | 'Serial'
+
+export type BookAccessStatus = 'Umum' | 'Baca di Tempat' | 'Terbatas'
+
+export interface CartographicMeta {
+  sheetNumber: string
+  scale: string
+  projection: string
+  region: string
+  storageLocation: string
+}
+
+export const EMPTY_CARTOGRAPHIC_META: CartographicMeta = {
+  sheetNumber: '',
+  scale: '',
+  projection: '',
+  region: '',
+  storageLocation: ''
+}
+
 export interface BookRecord {
   id: number
   isbn: string
@@ -123,6 +148,10 @@ export interface BookRecord {
   barcode: string
   copies: number
   notes: string
+  subjects: string
+  gmd: BookGmd
+  accessStatus: BookAccessStatus
+  cartographicMeta: CartographicMeta
   customMetadata: CustomMetadataField[]
   createdAt: string
   updatedAt: string
@@ -139,6 +168,10 @@ export interface BookInput {
   barcode: string
   copies: number
   notes: string
+  subjects?: string
+  gmd?: BookGmd
+  accessStatus?: BookAccessStatus
+  cartographicMeta?: CartographicMeta
   customMetadata: CustomMetadataField[]
 }
 

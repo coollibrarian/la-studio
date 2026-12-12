@@ -1,6 +1,6 @@
 {
   "name": "la-studio",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Library and Archives Studio — Local-first companion desktop toolkit for librarians and archivists.",
   "main": "./out/main/index.js",
   "author": "LA Studio",
@@ -19,7 +19,8 @@
     "appId": "com.lastudio.app",
     "productName": "LA Studio",
     "directories": {
-      "output": "dist"
+      "output": "dist",
+      "buildResources": "resources"
     },
     "files": [
       "out/**/*",
@@ -47,6 +48,9 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "LA Studio",
+      "deleteAppDataOnUninstall": false,
       "installerIcon": "resources/icon.ico",
       "uninstallerIcon": "resources/icon.ico",
       "installerHeaderIcon": "resources/icon.ico",

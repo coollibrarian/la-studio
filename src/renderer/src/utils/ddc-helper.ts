@@ -1,3 +1,5 @@
+import ddcExtendedRaw from '../data/ddc-extended.json'
+
 export interface DdcPreset {
   code: string
   label: string
@@ -21,7 +23,7 @@ export const DDC_MAIN_CLASSES: Array<{ code: string; name: string }> = [
   { code: '900', name: '900 Sejarah' }
 ]
 
-export const DDC_CATALOG: DdcPreset[] = [
+const BASE_DDC_CATALOG: DdcPreset[] = [
   // Preset Khusus Perpustakaan Sekolah Indonesia
   { code: 'R', label: 'R — Koleksi Referensi', examples: 'Kamus besar, ensiklopedia, atlas (tidak dipinjam pulang)', mainClass: '000', isSchoolPreset: true },
   { code: 'F', label: 'F — Fiksi (Kode Rak Umum)', examples: 'Novel, cerpen, sastra populer, komik edukasi', mainClass: '800', isSchoolPreset: true },
@@ -158,6 +160,17 @@ export const DDC_CATALOG: DdcPreset[] = [
   { code: '980', label: '980 — Sejarah Amerika Selatan', examples: 'Sejarah Amerika Latin', mainClass: '900' },
   { code: '990', label: '990 — Sejarah Wilayah Lainnya', examples: 'Australia, Oseania, Antartika', mainClass: '900' }
 ]
+
+const EXTENDED_DDC_CATALOG: DdcPreset[] = (ddcExtendedRaw as Array<[string, string, string]>).map(
+  ([code, title, examples]) => ({
+    code,
+    label: `${code} — ${title}`,
+    examples,
+    mainClass: `${code[0]}00`
+  })
+)
+
+export const DDC_CATALOG: DdcPreset[] = [...BASE_DDC_CATALOG, ...EXTENDED_DDC_CATALOG]
 
 // Short preset list for compact dropdowns (e.g. Book Form Modal)
 export const SCHOOL_DDC_PRESETS: DdcPreset[] = DDC_CATALOG.filter((item) => item.isSchoolPreset)

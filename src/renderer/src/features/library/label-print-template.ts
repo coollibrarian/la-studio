@@ -2,8 +2,9 @@ import type { AppLanguage } from '../../../../shared/types'
 import { buildCode39SvgString, sanitizeCode39Value } from '../../utils/barcode-svg'
 import { parseCallNumberLines } from '../../utils/ddc-helper'
 import { pickLang } from '../../utils/i18n'
+import { buildQrCodeSvgString } from '../../utils/qr-svg'
 
-export type LabelLayoutMode = 'combined' | 'spine' | 'barcode'
+export type LabelLayoutMode = 'combined' | 'spine' | 'barcode' | 'map-qr'
 
 export type LabelPaperPreset =
   | 'a4-grid'
@@ -18,6 +19,10 @@ export interface PrintableBookLabel {
   callNumber: string
   barcode: string
   copies: number
+  sheetNumber?: string
+  scale?: string
+  region?: string
+  storageLocation?: string
 }
 
 export interface DdcColorMeta {
@@ -184,6 +189,51 @@ export function buildBookLabelsPrintHtml(
             <div class="book-title">${escapeHtml(shortTitle)}</div>
             <div class="barcode-wrap">${barcodeSvg}</div>
             <div class="barcode-text">${escapeHtml(safeBarcode)}</div>
+          </div>
+        `
+      }
+
+      if (options.mode === 'map-qr') {
+        const qrPayload = [
+          'LA-MAP',
+          item.sheetNumber ? `NLP:${item.sheetNumber}` : '',
+          item.scale ? `S:${item.scale}` : '',
+          item.callNumber,
+          safeBarcode,
+          shortTitle
+        ]
+          .filter(Boolean)
+          .join('|')
+        const qrSvg = buildQrCodeSvgString(qrPayload, isThermal ? 48 : 66)
+        const metaRow = [
+          item.sheetNumber ? `NLP ${item.sheetNumber}` : '',
+          item.scale ? `Skala ${item.scale}` : '',
+          item.region || ''
+        ]
+          .filter(Boolean)
+          .join(' • ')
+
+        return `
+          <div class="label-card map-qr">
+            <div class="map-qr-left">
+              ${
+                options.showInstitutionHeader
+                  ? `<div class="mini-header" style="${useDdcColor ? headerBgStyle : ''}">${escapeHtml(headerText)}</div>`
+                  : colorStripHtml
+              }
+              <div class="map-title">${escapeHtml(shortTitle)}</div>
+              <div class="map-call">${escapeHtml(item.callNumber || '—')}</div>
+              ${metaRow ? `<div class="map-meta">${escapeHtml(metaRow)}</div>` : ''}
+              ${
+                item.storageLocation
+                  ? `<div class="map-loc">${escapeHtml(item.storageLocation)}</div>`
+                  : ''
+              }
+            </div>
+            <div class="map-qr-right">
+              ${qrSvg}
+              <div class="barcode-text">${escapeHtml(safeBarcode)}</div>
+            </div>
           </div>
         `
       }
@@ -356,6 +406,52 @@ export function buildBookLabelsPrintHtml(
     .combined {
       display: flex;
       min-height: ${isThermal ? 'auto' : '100px'};
+    }
+    .map-qr {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      min-height: ${isThermal ? 'auto' : '100px'};
+      text-align: left;
+    }
+    .map-qr-left {
+      flex: 1;
+      min-width: 0;
+    }
+    .map-qr-right {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .map-title {
+      font-size: 10px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 3px;
+      line-height: 1.2;
+    }
+    .map-call {
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 11px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-top: 2px;
+    }
+    .map-meta {
+      font-size: 8.5px;
+      color: #334155;
+      margin-top: 2px;
+    }
+    .map-loc {
+      font-size: 8px;
+      font-weight: 600;
+      color: #475569;
+      margin-top: 1px;
     }
     .combined-left {
       width: 35%;

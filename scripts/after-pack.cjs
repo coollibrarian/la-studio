@@ -22,29 +22,52 @@ function findCachedRcedit() {
 exports.default = async function afterPack(context) {
   if (context.electronPlatformName !== 'win32') return
 
-  const exePath = join(context.appOutDir, `${context.packager.appInfo.productFilename}.exe`)
+  const productFilename = context.packager.appInfo.productFilename
+  const productName = context.packager.appInfo.productName
+  const version = context.packager.appInfo.version || '2.1.0'
+  const exePath = join(context.appOutDir, `${productFilename}.exe`)
   const iconPath = join(context.packager.projectDir, 'resources', 'icon.ico')
-  if (!existsSync(exePath) || !existsSync(iconPath)) return
+
+  if (!existsSync(exePath)) {
+    throw new Error(`[afterPack] Executable not found: ${exePath}`)
+  }
+  if (!existsSync(iconPath)) {
+    throw new Error(`[afterPack] Icon file not found: ${iconPath}`)
+  }
 
   const rceditPath = findCachedRcedit()
   if (!rceditPath) {
-    console.warn('[afterPack] rcedit-x64.exe not found in electron-builder cache; skipping local icon patch.')
-    return
+    throw new Error(
+      '[afterPack] rcedit-x64.exe not found in electron-builder cache; cannot embed LA Studio icon.'
+    )
   }
 
-  console.log(`[afterPack] Embedding icon into ${exePath} using ${rceditPath}`)
+  console.log(`[afterPack] Embedding icon & metadata (v${version}) into ${exePath}`)
   execFileSync(
     rceditPath,
     [
       exePath,
       '--set-icon',
       iconPath,
+      '--set-file-version',
+      version,
+      '--set-product-version',
+      version,
       '--set-version-string',
       'ProductName',
-      context.packager.appInfo.productName,
+      productName,
       '--set-version-string',
       'FileDescription',
-      'Library and Archives Studio'
+      'Library and Archives Studio',
+      '--set-version-string',
+      'CompanyName',
+      'LA Studio',
+      '--set-version-string',
+      'InternalName',
+      productFilename,
+      '--set-version-string',
+      'OriginalFilename',
+      `${productFilename}.exe`
     ],
     { stdio: 'inherit' }
   )
