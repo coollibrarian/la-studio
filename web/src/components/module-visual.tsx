@@ -28,7 +28,7 @@ export function ModuleVisual({ moduleKey, lang }: ModuleVisualProps) {
             {lang === 'id' ? 'Smart DDC & Preset Stiker' : 'Smart DDC & Sticker Presets'}
           </span>
           <span className="font-mono-data text-[11px]" style={{ color: 'var(--la-ink-muted)' }}>
-            DDC 000–999
+            13.412 DDC (000–999)
           </span>
         </div>
 
@@ -60,7 +60,7 @@ export function ModuleVisual({ moduleKey, lang }: ModuleVisualProps) {
         </div>
 
         <div className="mt-5 flex flex-wrap gap-2">
-          {['A4 Grid', 'Tom & Jerry 103', 'Tom & Jerry 121', 'Thermal 50×30mm', 'SLiMS CSV', 'MARC21 .mrk'].map(
+          {['A4 Grid', 'Tom & Jerry 103/121', 'Thermal 50×30mm', 'Label Peta QR', 'SLiMS CSV', 'MARC21 034/255/650'].map(
             (chip) => (
               <span
                 key={chip}

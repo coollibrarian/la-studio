@@ -135,7 +135,7 @@ const DEFAULT_GITHUB_REPO = 'coollibrarian/la-studio'
 const FALLBACK_RELEASE: ReleaseInfo = {
   version: '2.2.0',
   tagName: 'v2.2.0',
-  publishedAt: '2026-12-12T00:00:00Z',
+  publishedAt: '2026-12-12T04:42:10Z',
   releaseUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/tag/v2.2.0`,
   releasesIndexUrl: `https://github.com/${DEFAULT_GITHUB_REPO}/releases`,
   isLiveFromGitHub: false,
@@ -216,7 +216,7 @@ export async function getLatestRelease(): Promise<ReleaseInfo> {
       assets.find((a) => /\.zip$/i.test(a.name)) ??
       null
 
-    const tagName = data.tag_name || 'v2.0.0'
+    const tagName = data.tag_name || 'v2.2.0'
     const version = tagName.replace(/^v/i, '')
 
     const parsedBullets: ReleaseHighlight[] = body
